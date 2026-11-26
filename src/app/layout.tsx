@@ -97,6 +97,7 @@ export default function RootLayout({
               </footer>
             </ConvexClientProvider>
           </KeyboardShortcutProvider>
+          <script src="https://shiplens.vontrix.dev/r.js" data-app="d56f891b-b79f-4c9d-b77e-15d268141576" async></script>
           </body>
       </html>
     </ClerkProvider>

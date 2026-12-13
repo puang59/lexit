@@ -18,7 +18,7 @@ const SECTIONS: { title: string; rows: { label: string; keys: string[] }[] }[] =
         { label: "Home", keys: ["H"] },
         { label: "Flashcards", keys: ["F"] },
         { label: "Vault", keys: ["V"] },
-        { label: "Stats", keys: ["T"] },
+        { label: "Dashboard", keys: ["D"] },
         { label: "Story mode", keys: ["S"] },
         { label: "Contributors", keys: ["C"] },
       ],

@@ -1,3 +1,5 @@
+import { SignedIn } from "@clerk/nextjs";
+import { LayoutDashboard } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import Toggle from "./Toggle";
@@ -6,10 +8,12 @@ const LINKS = [
   { href: "/", label: "Home", key: "h" },
   { href: "/flashcard", label: "Flashcards", key: "f" },
   { href: "/vault", label: "Vault", key: "v" },
-  { href: "/stats", label: "Stats", key: "t" },
   { href: "/story", label: "Story", key: "s" },
   { href: "/contributors", label: "Contributors", key: "c" },
 ];
+
+/** Shortcut-only routes that live outside the main links. */
+const EXTRA_KEYS: Record<string, string> = { d: "/dashboard" };
 
 export default function NavBar() {
   const router = useRouter();
@@ -27,8 +31,9 @@ export default function NavBar() {
       ) {
         return;
       }
-      const link = LINKS.find((l) => l.key === e.key);
-      if (link) router.push(link.href);
+      const href =
+        LINKS.find((l) => l.key === e.key)?.href ?? EXTRA_KEYS[e.key];
+      if (href) router.push(href);
     };
 
     window.addEventListener("keydown", handleKeyPress);
@@ -59,7 +64,22 @@ export default function NavBar() {
           );
         })}
       </div>
-      <div className="flex-shrink-0">
+      <div className="flex-shrink-0 flex items-center gap-1">
+        <SignedIn>
+          <button
+            type="button"
+            onClick={() => router.push("/dashboard")}
+            title="Dashboard (d)"
+            aria-label="Dashboard"
+            className={`p-2 rounded-full cursor-pointer transition-colors ${
+              pathname === "/dashboard"
+                ? "bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-white"
+                : "text-zinc-500 hover:text-zinc-950 dark:hover:text-white"
+            }`}
+          >
+            <LayoutDashboard size={16} />
+          </button>
+        </SignedIn>
         <Toggle />
       </div>
     </nav>

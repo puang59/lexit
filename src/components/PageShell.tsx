@@ -7,6 +7,7 @@ import {
   SignUpButton,
   UserButton,
 } from "@clerk/nextjs";
+import { LayoutDashboard } from "lucide-react";
 import HelpDialog from "@/components/HelpDialog";
 import NavBar from "@/components/NavBar";
 import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
@@ -42,7 +43,15 @@ export default function PageShell({
             </SignUpButton>
           </SignedOut>
           <SignedIn>
-            <UserButton />
+            <UserButton>
+              <UserButton.MenuItems>
+                <UserButton.Link
+                  label="Dashboard"
+                  labelIcon={<LayoutDashboard size={14} />}
+                  href="/dashboard"
+                />
+              </UserButton.MenuItems>
+            </UserButton>
           </SignedIn>
         </header>
         <div

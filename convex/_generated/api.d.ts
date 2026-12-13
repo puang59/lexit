@@ -8,6 +8,8 @@
  * @module
  */
 
+import type * as srs from "../srs.js";
+import type * as study from "../study.js";
 import type * as words from "../words.js";
 
 import type {
@@ -25,6 +27,8 @@ import type {
  * ```
  */
 declare const fullApi: ApiFromModules<{
+  srs: typeof srs;
+  study: typeof study;
   words: typeof words;
 }>;
 declare const fullApiWithMounts: typeof fullApi;

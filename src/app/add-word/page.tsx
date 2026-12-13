@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import QuickAddBookmarklet from "@/components/QuickAddBookmarklet";
 import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
 import { Button } from "@/components/ui/button";
@@ -501,6 +501,13 @@ export default function AddWord() {
                 onChange={(e) => {
                   setWord(e.target.value);
                 }}
+                onKeyDown={(e) => {
+                  // Tab accepts the spelling suggestion.
+                  if (e.key === "Tab" && !e.shiftKey && spelling) {
+                    e.preventDefault();
+                    handleExchange();
+                  }
+                }}
               />
               {word.trim() && (
                 <button
@@ -534,12 +541,16 @@ export default function AddWord() {
               <p className="mt-2 text-sm text-gray-500">
                 Did you mean{" "}
                 <button
+                  type="button"
                   onClick={handleExchange}
                   className="bg-slate-200 rounded-sm transition duration-150 hover:bg-slate-300 px-2 py-0.5 text-gray-700 font-medium cursor-pointer"
                 >
                   {spelling}
                 </button>{" "}
-                ?
+                ?{" "}
+                <span className="text-xs text-gray-400">
+                  press <kbd className="px-1 rounded border">Tab</kbd> to use it
+                </span>
               </p>
             )}
 
@@ -714,7 +725,6 @@ export default function AddWord() {
           </div>
         )}
         {!word.trim() && <QuickAddBookmarklet />}
-        <Toaster position="top-right" />
       </main>
     </SmoothFadeLayout>
   );

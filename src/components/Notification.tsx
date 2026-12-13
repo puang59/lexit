@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 export default function Notification() {
   const [isVisible, setIsVisible] = useState(false);
-  const notification = "🎉 New Feature: Regenerate response & DARK MODE!";
+  const notification = "🎉 New: spaced-repetition flashcards, story mode & save any word to your vault!";
 
   useEffect(() => {
     const notificationClosed = localStorage.getItem("notificationClosed");

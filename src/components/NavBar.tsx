@@ -1,7 +1,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Button } from "./ui/button";
 import Toggle from "./Toggle";
+import { Button } from "./ui/button";
 
 export default function NavBar() {
   const router = useRouter();
@@ -12,7 +12,10 @@ export default function NavBar() {
       // Only trigger if no input/textarea is focused
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
       ) {
         return;
       }
@@ -25,6 +28,8 @@ export default function NavBar() {
         router.push("/contributors");
       } else if (e.key === "f") {
         router.push("/flashcard");
+      } else if (e.key === "s") {
+        router.push("/story");
       }
     };
 
@@ -45,7 +50,10 @@ export default function NavBar() {
           onClick={() => router.push("/")}
         >
           {" "}
-          Home {pathname !== "/" && <span className="hidden sm:inline pl-1">[h]</span>}
+          Home{" "}
+          {pathname !== "/" && (
+            <span className="hidden sm:inline pl-1">[h]</span>
+          )}
         </Button>
         <Button
           variant="ghost"
@@ -57,7 +65,10 @@ export default function NavBar() {
           onClick={() => router.push("/flashcard")}
         >
           {" "}
-          Flashcard {pathname !== "/flashcard" && <span className="hidden sm:inline pl-1">[f]</span>}
+          Flashcard{" "}
+          {pathname !== "/flashcard" && (
+            <span className="hidden sm:inline pl-1">[f]</span>
+          )}
         </Button>
         <Button
           variant="ghost"
@@ -69,7 +80,25 @@ export default function NavBar() {
           onClick={() => router.push("/vault")}
         >
           {" "}
-          Vault {pathname !== "/vault" && <span className="hidden sm:inline pl-1">[v]</span>}
+          Vault{" "}
+          {pathname !== "/vault" && (
+            <span className="hidden sm:inline pl-1">[v]</span>
+          )}
+        </Button>
+        <Button
+          variant="ghost"
+          className={
+            pathname === "/story"
+              ? "underline font-bold text-md hover:bg-white cursor-pointer px-2 sm:px-4"
+              : "text-md hover:bg-white cursor-pointer px-2 sm:px-4"
+          }
+          onClick={() => router.push("/story")}
+        >
+          {" "}
+          Story{" "}
+          {pathname !== "/story" && (
+            <span className="hidden sm:inline pl-1">[s]</span>
+          )}
         </Button>
         <Button
           variant="ghost"
@@ -81,13 +110,15 @@ export default function NavBar() {
           onClick={() => router.push("/contributors")}
         >
           {" "}
-          Contributors {pathname !== "/contributors" && <span className="hidden sm:inline pl-1">[c]</span>}
+          Contributors{" "}
+          {pathname !== "/contributors" && (
+            <span className="hidden sm:inline pl-1">[c]</span>
+          )}
         </Button>
       </div>
       <div className="flex-shrink-0">
         <Toggle />
       </div>
-
     </nav>
   );
 }

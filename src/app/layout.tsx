@@ -11,6 +11,7 @@ import { Instrument_Serif } from "next/font/google";
 import { ConvexClientProvider } from "@/utility/ConvexClientProvider";
 import { Analytics } from "@vercel/analytics/next";
 import Notification from "@/components/Notification";
+import AppToaster from "@/components/AppToaster";
 import "./globals.css";
 import { KeyboardShortcutProvider } from "@/utility/KeyboardShortcutProvider";
 
@@ -73,6 +74,7 @@ export default function RootLayout({
           <KeyboardShortcutProvider>
             <ConvexClientProvider>
               <Notification />
+              <AppToaster />
               {children}
               <Analytics />
               <footer className="fixed bottom-0 left-0 right-0 text-center py-3 text-xs text-gray-500 bg-white/80 dark:bg-black/80 backdrop-blur-sm">

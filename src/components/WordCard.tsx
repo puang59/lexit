@@ -4,10 +4,13 @@ import { Bookmark, BookmarkCheck, Trash2Icon, Volume2 } from "lucide-react";
 import { memo, useState } from "react";
 import toast from "react-hot-toast";
 import { speak } from "@/lib/speech";
+import { usePendingDeletes } from "@/store/states";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { WordStatus } from "../../convex/srs";
 import { Button } from "./ui/button";
+
+const UNDO_WINDOW_MS = 5000;
 
 const STATUS_STYLES: Record<WordStatus, string> = {
   new: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
@@ -52,6 +55,46 @@ const WordCard = memo(function WordCard({
   const deleteWord = useMutation(api.words.deleteWord);
   const saveWord = useMutation(api.study.saveWord);
   const unsaveWord = useMutation(api.study.unsaveWord);
+  const pendingDelete = usePendingDeletes((s) => s.words.has(word));
+  const markPending = usePendingDeletes((s) => s.add);
+  const clearPending = usePendingDeletes((s) => s.remove);
+
+  // Hide the card right away and only delete once the undo window passes.
+  const handleDelete = () => {
+    markPending(word);
+    let undone = false;
+    const timer = setTimeout(async () => {
+      if (undone) return;
+      try {
+        await deleteWord({ word });
+      } catch (err) {
+        toast.error((err as Error).message || `Couldn't delete "${word}"`);
+      } finally {
+        clearPending(word);
+      }
+    }, UNDO_WINDOW_MS);
+
+    toast(
+      (t) => (
+        <span className="flex items-center gap-3">
+          Deleted &quot;{word}&quot;
+          <button
+            type="button"
+            className="font-semibold underline cursor-pointer"
+            onClick={() => {
+              undone = true;
+              clearTimeout(timer);
+              clearPending(word);
+              toast.dismiss(t.id);
+            }}
+          >
+            Undo
+          </button>
+        </span>
+      ),
+      { duration: UNDO_WINDOW_MS },
+    );
+  };
 
   const speakWord = () =>
     speak(word, {
@@ -79,13 +122,16 @@ const WordCard = memo(function WordCard({
       setSaving(false);
     }
   };
+  if (pendingDelete) return null;
+
   return (
     <div className="relative mx-10 py-2 px-5 mb-5 border border-zinc-300 dark:border-zinc-800 rounded-sm dark:text-gray-300">
       {isOwner && (
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => deleteWord({ word })}
+          onClick={handleDelete}
+          aria-label={`Delete ${word}`}
           className="absolute top-2 right-2"
         >
           <Trash2Icon size={16} className="text-red-500" />

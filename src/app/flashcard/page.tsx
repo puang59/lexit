@@ -13,7 +13,7 @@ import { Flame } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import StudyCard, { type CardMode } from "@/components/flashcard/StudyCard";
 import HelpDialog from "@/components/HelpDialog";
 import NavBar from "@/components/NavBar";
@@ -412,7 +412,6 @@ export default function Flashcard() {
           )}
         </div>
         <HelpDialog />
-        <Toaster position="top-right" />
       </main>
     </SmoothFadeLayout>
   );

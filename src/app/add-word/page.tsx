@@ -78,6 +78,7 @@ export default function AddWord() {
       .split(/\s+/)[0]
       ?.replace(/[^A-Za-z'-]/g, "");
     if (prefill) setWord(prefill.slice(0, 50));
+    wordInputRef.current?.focus();
   }, []);
 
   useEffect(() => {

@@ -17,19 +17,21 @@ export default function QuickAddBookmarklet() {
   }, []);
 
   return (
-    <p className="text-xs font-sans text-zinc-500 text-center">
-      Tip: drag{" "}
-      <a
-        ref={linkRef}
-        href="/add-word"
-        onClick={(e) => e.preventDefault()}
-        className="inline-block border border-dashed border-gray-400 rounded-sm px-2 py-0.5 text-gray-700 dark:text-gray-300 cursor-grab"
-        title="Drag me to your bookmarks bar"
-      >
-        + Add to Lexit
-      </a>{" "}
-      to your bookmarks bar. Select a word on any page and click it to add it
-      here.
-    </p>
+    <div className="flex flex-col items-center gap-2 text-center text-xs font-sans text-zinc-500 leading-relaxed">
+      <p>
+        Tip: drag{" "}
+        <a
+          ref={linkRef}
+          href="/add-word"
+          onClick={(e) => e.preventDefault()}
+          className="mx-1 inline-block border border-dashed border-zinc-400 rounded-md px-2.5 py-1 text-zinc-700 dark:text-zinc-300 cursor-grab"
+          title="Drag me to your bookmarks bar"
+        >
+          + Add to Lexit
+        </a>{" "}
+        to your bookmarks bar.
+      </p>
+      <p>Then select a word on any page and click it to add it here.</p>
+    </div>
   );
 }

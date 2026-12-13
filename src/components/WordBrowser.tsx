@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Loader from "@/components/Loader";
 import { panel } from "@/components/PageShell";
@@ -90,6 +91,19 @@ export default function WordBrowser<T extends Doc<"words">>({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [visible, selected, onEndReached]);
 
+  // Prev/next for phones, where the list is hidden behind the detail view.
+  const selectedIndex = selected
+    ? visible.findIndex((w) => w._id === selected._id)
+    : -1;
+  const step = (delta: number) => {
+    const next = selectedIndex + delta;
+    if (next < 0 || next >= visible.length) return;
+    setSelectedId(visible[next]._id);
+    if (delta > 0 && next >= visible.length - 3) onEndReached?.();
+  };
+  const navButton =
+    "flex-1 h-11 inline-flex items-center justify-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 active:bg-zinc-100 dark:active:bg-zinc-900 disabled:opacity-40 cursor-pointer";
+
   const handleScroll = () => {
     const el = listRef.current;
     if (!el || !onEndReached) return;
@@ -159,17 +173,44 @@ export default function WordBrowser<T extends Doc<"words">>({
 
       {/* Detail */}
       <section
-        ref={detailRef}
-        className={`${panel} min-h-0 overflow-y-auto px-5 py-6 sm:p-10 ${
-          showDetailOnMobile && selected ? "block" : "hidden md:block"
+        className={`${panel} min-h-0 flex-col overflow-hidden ${
+          showDetailOnMobile && selected ? "flex" : "hidden md:flex"
         }`}
       >
-        {selected ? (
-          renderDetail(selected, () => setShowDetailOnMobile(false))
-        ) : (
-          <div className="h-full flex items-center justify-center text-zinc-400">
-            {items === undefined ? <Loader /> : "Select a word"}
-          </div>
+        <div
+          ref={detailRef}
+          className="flex-1 min-h-0 overflow-y-auto px-5 py-6 sm:p-10"
+        >
+          {selected ? (
+            renderDetail(selected, () => setShowDetailOnMobile(false))
+          ) : (
+            <div className="h-full flex items-center justify-center text-zinc-400">
+              {items === undefined ? <Loader /> : "Select a word"}
+            </div>
+          )}
+        </div>
+        {selected && (
+          <footer className="md:hidden shrink-0 flex items-center gap-3 border-t border-zinc-200 dark:border-zinc-800 p-3">
+            <button
+              type="button"
+              onClick={() => step(-1)}
+              disabled={selectedIndex <= 0}
+              className={navButton}
+            >
+              <ChevronLeft size={18} /> Prev
+            </button>
+            <span className="shrink-0 min-w-12 text-center text-xs font-sans tabular-nums text-zinc-400">
+              {selectedIndex + 1} / {visible.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              disabled={selectedIndex >= visible.length - 1}
+              className={navButton}
+            >
+              Next <ChevronRight size={18} />
+            </button>
+          </footer>
         )}
       </section>
     </div>

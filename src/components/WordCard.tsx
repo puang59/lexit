@@ -1,10 +1,17 @@
+import { cx } from "class-variance-authority";
 import { useMutation } from "convex/react";
-import { api } from "../../convex/_generated/api";
-import { Button } from "./ui/button";
 import { Trash2Icon, Volume2 } from "lucide-react";
 import { memo, useState } from "react";
 import toast from "react-hot-toast";
-import { cx } from "class-variance-authority";
+import { api } from "../../convex/_generated/api";
+import type { WordStatus } from "../../convex/srs";
+import { Button } from "./ui/button";
+
+const STATUS_STYLES: Record<WordStatus, string> = {
+  new: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
+  learning: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+  mastered: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300",
+};
 
 interface WordCardProps {
   word: string;
@@ -14,6 +21,9 @@ interface WordCardProps {
   derivations: string[] | undefined;
   currentUserId: string | undefined;
   ownerId: string | undefined;
+  status?: WordStatus;
+  struggling?: boolean;
+  dueLabel?: string;
 }
 
 const WordCard = memo(function WordCard({
@@ -24,6 +34,9 @@ const WordCard = memo(function WordCard({
   derivations,
   currentUserId,
   ownerId,
+  status,
+  struggling,
+  dueLabel,
 }: WordCardProps) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const deleteWord = useMutation(api.words.deleteWord);
@@ -60,7 +73,7 @@ const WordCard = memo(function WordCard({
           <Trash2Icon size={16} className="text-red-500" />
         </Button>
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 pr-8">
         <h2 className="text-xl font-semibold">{word}</h2>
         <Button
           variant="ghost"
@@ -76,6 +89,26 @@ const WordCard = memo(function WordCard({
             )}
           />
         </Button>
+        {status && (
+          <span
+            className={cx(
+              "text-xs px-2 py-0.5 rounded-sm font-medium capitalize",
+              STATUS_STYLES[status],
+            )}
+          >
+            {status}
+          </span>
+        )}
+        {struggling && (
+          <span className="text-xs px-2 py-0.5 rounded-sm font-medium bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">
+            struggling
+          </span>
+        )}
+        {dueLabel && (
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            next review {dueLabel}
+          </span>
+        )}
       </div>
       <p className="italic mb-2">{meaning}</p>
       <ul className="list-disc list-inside">

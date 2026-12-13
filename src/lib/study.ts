@@ -1,6 +1,9 @@
 import type { Doc } from "../../convex/_generated/dataModel";
 import { NEW_WORDS_PER_DAY, type ReviewState } from "../../convex/srs";
 
+/** sessionStorage key holding word ids picked in the vault for a custom review. */
+export const CUSTOM_DECK_KEY = "lexit:customDeck";
+
 export type DeckWord = Doc<"words"> & { review: ReviewState | null };
 
 /** Local calendar day as YYYY-MM-DD. */

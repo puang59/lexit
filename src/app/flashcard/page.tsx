@@ -11,6 +11,7 @@ import {
 import { useMutation, useQuery } from "convex/react";
 import { Flame } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast, { Toaster } from "react-hot-toast";
 import StudyCard, { type CardMode } from "@/components/flashcard/StudyCard";
@@ -19,7 +20,12 @@ import NavBar from "@/components/NavBar";
 import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
 import { Button } from "@/components/ui/button";
 import { hashString } from "@/lib/answer";
-import { buildQueue, type DeckWord, localDay } from "@/lib/study";
+import {
+  buildQueue,
+  CUSTOM_DECK_KEY,
+  type DeckWord,
+  localDay,
+} from "@/lib/study";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { Rating } from "../../../convex/srs";
@@ -75,9 +81,27 @@ const ALL_MODES = MODES.map((m) => m.mode);
 
 export default function Flashcard() {
   const { user, isLoaded } = useUser();
+  const router = useRouter();
   const userId = user?.id;
   const [scope, setScope] = useState<Scope>("vault");
-  const effectiveScope: Scope = userId ? scope : "all";
+  // Word ids picked in the vault ("Review these"), in review order.
+  const [customOrder, setCustomOrder] = useState<string[] | null>(null);
+  const effectiveScope: Scope = !userId ? "all" : customOrder ? "vault" : scope;
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("deck") !== "custom")
+      return;
+    try {
+      const ids: unknown = JSON.parse(
+        sessionStorage.getItem(CUSTOM_DECK_KEY) ?? "[]",
+      );
+      if (Array.isArray(ids) && ids.length > 0) {
+        setCustomOrder(ids.filter((id) => typeof id === "string"));
+      }
+    } catch {
+      // Ignore a malformed selection and fall back to daily reviews.
+    }
+  }, []);
 
   const deck = useQuery(
     api.study.getStudyDeck,
@@ -105,15 +129,24 @@ export default function Flashcard() {
 
   const isSrs = !!userId;
 
+  const isCustom = isSrs && customOrder !== null;
+
   const { queue, comingSoon } = useMemo(() => {
     if (!deck) return { queue: [] as DeckWord[], comingSoon: 0 };
     if (!isSrs) return { queue: deck, comingSoon: 0 };
+    if (customOrder) {
+      const byId = new Map(deck.map((w) => [w._id as string, w]));
+      const picked = customOrder
+        .map((id) => byId.get(id))
+        .filter((w): w is DeckWord => !!w);
+      return { queue: picked, comingSoon: 0 };
+    }
     const built = buildQueue(deck, now);
     return {
       queue: built.queue.filter((w) => !pending.has(w._id)),
       comingSoon: built.comingSoon,
     };
-  }, [deck, now, isSrs, pending]);
+  }, [deck, now, isSrs, pending, customOrder]);
 
   const dueCount = useMemo(
     () =>
@@ -146,16 +179,32 @@ export default function Flashcard() {
   }, [wordData, queue.length, pickNext]);
 
   const switchScope = (next: Scope) => {
-    if (next === scope) return;
+    if (next === scope && !customOrder) return;
     setScope(next);
+    setCustomOrder(null);
     setCurrentId(null);
+  };
+
+  const exitCustom = () => {
+    setCustomOrder(null);
+    setCurrentId(null);
+    sessionStorage.removeItem(CUSTOM_DECK_KEY);
+    router.replace("/flashcard");
   };
 
   const rate = useCallback(
     async (rating: Rating) => {
       if (!wordData || !userId) return;
       const id = wordData._id;
-      setPending((p) => new Set(p).add(id));
+      if (customOrder) {
+        // Forgotten words go to the back of the selection for another try.
+        setCustomOrder((order) => {
+          const rest = (order ?? []).filter((x) => x !== id);
+          return rating === "forgot" ? [...rest, id] : rest;
+        });
+      } else {
+        setPending((p) => new Set(p).add(id));
+      }
       pickNext(id);
       try {
         await reviewWord({ userId, wordId: id, rating, day: localDay() });
@@ -169,7 +218,7 @@ export default function Flashcard() {
         });
       }
     },
-    [wordData, userId, reviewWord, pickNext],
+    [wordData, userId, reviewWord, pickNext, customOrder],
   );
 
   const onNext = useCallback(() => {
@@ -220,6 +269,20 @@ export default function Flashcard() {
         <div className="flex flex-col flex-1 items-center justify-center w-full max-w-lg mx-auto px-4 mt-4 sm:mt-0 pb-16 overflow-y-auto">
           {/* Deck, mode and progress */}
           <div className="flex flex-col items-center gap-3 mb-6 w-full">
+            {isCustom && (
+              <div className="flex items-center gap-3 text-sm border border-zinc-300 dark:border-zinc-700 rounded-sm px-3 py-1.5">
+                <span>
+                  Reviewing your vault selection · {queue.length} left
+                </span>
+                <button
+                  type="button"
+                  onClick={exitCustom}
+                  className="underline cursor-pointer text-zinc-500"
+                >
+                  Exit
+                </button>
+              </div>
+            )}
             <div className="flex flex-wrap justify-center gap-2 text-sm">
               {userId && (
                 <div className="flex rounded-sm border border-zinc-300 dark:border-zinc-700 p-0.5">
@@ -228,7 +291,7 @@ export default function Flashcard() {
                       key={s}
                       type="button"
                       onClick={() => switchScope(s)}
-                      className={pill(scope === s)}
+                      className={pill(scope === s && !isCustom)}
                     >
                       {s === "vault" ? "My vault" : "All words"}
                     </button>
@@ -313,6 +376,16 @@ export default function Flashcard() {
           ) : !wordData ? (
             queue.length > 0 ? (
               <div className="text-lg">Loading...</div>
+            ) : isCustom ? (
+              <div className="text-center flex flex-col items-center gap-3">
+                <p className="text-2xl font-semibold">Selection reviewed 🎉</p>
+                <div className="flex gap-2">
+                  <Link href="/vault">
+                    <Button variant="outline">Back to vault</Button>
+                  </Link>
+                  <Button onClick={exitCustom}>Continue daily reviews</Button>
+                </div>
+              </div>
             ) : (
               <div className="text-center flex flex-col items-center gap-2">
                 <p className="text-2xl font-semibold">

@@ -137,3 +137,27 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Chart colors (validated palette; dark values are their own steps). */
+.viz-root {
+  --series-new: #2a78d6;
+  --series-learning: #eb6834;
+  --series-mastered: #1baf7a;
+  --seq-0: #f4f4f5;
+  --seq-1: #cde2fb;
+  --seq-2: #86b6ef;
+  --seq-3: #3987e5;
+  --seq-4: #1c5cab;
+  --bar: #2a78d6;
+}
+.dark .viz-root {
+  --series-new: #3987e5;
+  --series-learning: #d95926;
+  --series-mastered: #199e70;
+  --seq-0: #27272a;
+  --seq-1: #104281;
+  --seq-2: #1c5cab;
+  --seq-3: #3987e5;
+  --seq-4: #86b6ef;
+  --bar: #3987e5;
+}

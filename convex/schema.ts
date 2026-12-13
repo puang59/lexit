@@ -44,5 +44,9 @@ export default defineSchema({
     userId: v.string(),
     day: v.string(),
     count: v.number(),
+    // Per-rating counts (added later; missing on older logs).
+    forgot: v.optional(v.number()),
+    hard: v.optional(v.number()),
+    good: v.optional(v.number()),
   }).index("by_user_day", ["userId", "day"]),
 });

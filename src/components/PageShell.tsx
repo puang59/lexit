@@ -26,7 +26,7 @@ export default function PageShell({
   const max = width === "wide" ? "max-w-6xl" : "max-w-3xl";
   return (
     <SmoothFadeLayout className="h-full">
-      <main className="h-full flex flex-col text-zinc-900 dark:text-zinc-200">
+      <main className="viz-root h-full flex flex-col text-zinc-900 dark:text-zinc-200">
         <header
           className={`shrink-0 flex items-center gap-3 h-14 w-full ${max} mx-auto px-4 sm:px-6`}
         >

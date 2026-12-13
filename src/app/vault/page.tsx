@@ -40,10 +40,11 @@ const SORTS: { id: Sort; label: string }[] = [
   { id: "due", label: "Due soonest" },
 ];
 
+// Same colors as the stats dashboard.
 const STATUS_DOT: Record<WordStatus, string> = {
-  new: "bg-sky-500",
-  learning: "bg-amber-500",
-  mastered: "bg-green-500",
+  new: "bg-[var(--series-new)]",
+  learning: "bg-[var(--series-learning)]",
+  mastered: "bg-[var(--series-mastered)]",
 };
 
 function matchesFilter(w: DeckWord, filter: Filter, now: number) {

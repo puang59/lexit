@@ -77,7 +77,8 @@ export default function Flashcard() {
   const [scope, setScope] = useState<Scope>("vault");
   // Word ids picked in the vault ("Review these"), in review order.
   const [customOrder, setCustomOrder] = useState<string[] | null>(null);
-  const effectiveScope: Scope = !userId ? "all" : customOrder ? "vault" : scope;
+  // Custom selections can include words outside the vault (e.g. from stats).
+  const effectiveScope: Scope = !userId ? "all" : customOrder ? "all" : scope;
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("deck") !== "custom")

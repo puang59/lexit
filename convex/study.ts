@@ -104,8 +104,19 @@ export const reviewWord = mutation({
       .query("reviewLogs")
       .withIndex("by_user_day", (q) => q.eq("userId", userId).eq("day", day))
       .first();
-    if (log) await ctx.db.patch(log._id, { count: log.count + 1 });
-    else await ctx.db.insert("reviewLogs", { userId, day, count: 1 });
+    if (log) {
+      await ctx.db.patch(log._id, {
+        count: log.count + 1,
+        [rating]: (log[rating] ?? 0) + 1,
+      });
+    } else {
+      await ctx.db.insert("reviewLogs", {
+        userId,
+        day,
+        count: 1,
+        [rating]: 1,
+      });
+    }
 
     return next;
   },
@@ -181,5 +192,43 @@ export const unsaveWord = mutation({
     const existing = await findSave(ctx, userId, wordId);
     if (existing) await ctx.db.delete(existing._id);
     return !!existing;
+  },
+});
+
+/** Everything the stats dashboard needs for one user. */
+export const getStatsOverview = query({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    const logs = await ctx.db
+      .query("reviewLogs")
+      .withIndex("by_user_day", (q) => q.eq("userId", userId))
+      .collect();
+
+    const reviewDocs = await ctx.db
+      .query("reviews")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    const reviews = [];
+    for (const r of reviewDocs) {
+      const word = await ctx.db.get(r.wordId);
+      if (!word) continue;
+      reviews.push({
+        wordId: r.wordId,
+        word: word.word,
+        meaning: word.meaning,
+        ...toReviewState(r),
+      });
+    }
+
+    return {
+      logs: logs.map((l) => ({
+        day: l.day,
+        count: l.count,
+        forgot: l.forgot ?? 0,
+        hard: l.hard ?? 0,
+        good: l.good ?? 0,
+      })),
+      reviews,
+    };
   },
 });

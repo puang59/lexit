@@ -21,9 +21,11 @@ import type { WordStatus } from "../../convex/srs";
 const UNDO_WINDOW_MS = 5000;
 
 export const STATUS_STYLES: Record<WordStatus, string> = {
-  new: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
-  learning: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  mastered: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300",
+  new: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+  learning:
+    "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
+  mastered:
+    "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
 };
 
 const iconButton =

@@ -238,6 +238,11 @@ export default function StudyCard({
             >
               <Volume2 size={16} />
             </Button>
+            {!!word.partOfSpeech?.length && (
+              <span className="text-sm italic text-zinc-500">
+                {word.partOfSpeech.join(", ")}
+              </span>
+            )}
           </div>
         )}
 

@@ -308,6 +308,9 @@ export default function Vault() {
                         derivations={word.derivation}
                         currentUserId={user?.id}
                         ownerId={word.owner}
+                        wordId={word._id}
+                        saved={word.owner !== user?.id}
+                        partOfSpeech={word.partOfSpeech}
                         status={wordStatus(word.review)}
                         struggling={isStruggling(word.review)}
                         dueLabel={

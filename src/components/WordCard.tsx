@@ -1,9 +1,11 @@
 import { cx } from "class-variance-authority";
 import { useMutation } from "convex/react";
-import { Trash2Icon, Volume2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Trash2Icon, Volume2 } from "lucide-react";
 import { memo, useState } from "react";
 import toast from "react-hot-toast";
+import { speak } from "@/lib/speech";
 import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 import type { WordStatus } from "../../convex/srs";
 import { Button } from "./ui/button";
 
@@ -24,6 +26,10 @@ interface WordCardProps {
   status?: WordStatus;
   struggling?: boolean;
   dueLabel?: string;
+  /** Needed for saving someone else's word to your vault. */
+  wordId?: Id<"words">;
+  saved?: boolean;
+  partOfSpeech?: string[];
 }
 
 const WordCard = memo(function WordCard({
@@ -37,30 +43,42 @@ const WordCard = memo(function WordCard({
   status,
   struggling,
   dueLabel,
+  wordId,
+  saved,
+  partOfSpeech,
 }: WordCardProps) {
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const deleteWord = useMutation(api.words.deleteWord);
+  const saveWord = useMutation(api.study.saveWord);
+  const unsaveWord = useMutation(api.study.unsaveWord);
 
-  const speakWord = () => {
-    if (!window.speechSynthesis) {
-      toast.error("Speech synthesis not supported in your browser");
-      return;
+  const speakWord = () =>
+    speak(word, {
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+    });
+
+  const isOwner = !!currentUserId && ownerId === currentUserId;
+  const canSave = !!currentUserId && !isOwner && !!wordId;
+
+  const toggleSave = async () => {
+    if (!currentUserId || !wordId || saving) return;
+    setSaving(true);
+    try {
+      if (saved) {
+        await unsaveWord({ userId: currentUserId, wordId });
+        toast.success(`Removed "${word}" from your vault`);
+      } else {
+        await saveWord({ userId: currentUserId, wordId });
+        toast.success(`Saved "${word}" to your vault`);
+      }
+    } catch (err) {
+      toast.error((err as Error).message || "Something went wrong");
+    } finally {
+      setSaving(false);
     }
-
-    // Cancel any ongoing speech synthesis
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(word);
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = (event) => {
-      toast.error(event.error);
-      setIsSpeaking(false);
-    };
-
-    window.speechSynthesis.speak(utterance);
   };
-  const isOwner = ownerId === currentUserId;
   return (
     <div className="relative mx-10 py-2 px-5 mb-5 border border-zinc-300 dark:border-zinc-800 rounded-sm dark:text-gray-300">
       {isOwner && (
@@ -73,8 +91,30 @@ const WordCard = memo(function WordCard({
           <Trash2Icon size={16} className="text-red-500" />
         </Button>
       )}
+      {canSave && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleSave}
+          disabled={saving}
+          className="absolute top-2 right-2 cursor-pointer"
+          aria-label={saved ? "Remove from my vault" : "Save to my vault"}
+          title={saved ? "Remove from my vault" : "Save to my vault"}
+        >
+          {saved ? (
+            <BookmarkCheck size={16} className="text-green-600" />
+          ) : (
+            <Bookmark size={16} />
+          )}
+        </Button>
+      )}
       <div className="flex flex-wrap items-center gap-2 pr-8">
         <h2 className="text-xl font-semibold">{word}</h2>
+        {partOfSpeech && partOfSpeech.length > 0 && (
+          <span className="text-sm italic text-zinc-500 dark:text-zinc-400">
+            {partOfSpeech.join(", ")}
+          </span>
+        )}
         <Button
           variant="ghost"
           size="icon"

@@ -9,6 +9,7 @@ export const createWord = mutation({
     trigger: v.string(),
     examples: v.array(v.string()),
     derivation: v.array(v.string()),
+    partOfSpeech: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     const id = await ctx.db.insert("words", {
@@ -18,6 +19,9 @@ export const createWord = mutation({
       trigger: args.trigger,
       examples: args.examples,
       derivation: args.derivation,
+      ...(args.partOfSpeech?.length
+        ? { partOfSpeech: args.partOfSpeech.slice(0, 4) }
+        : {}),
     });
     return id;
   },
@@ -84,6 +88,18 @@ export const deleteWord = mutation({
       .withIndex("by_word", (q) => q.eq("word", args.word))
       .first();
     if (word) {
+      // Remove vault saves and review history that point at this word.
+      const saves = await ctx.db
+        .query("savedWords")
+        .withIndex("by_word", (q) => q.eq("wordId", word._id))
+        .collect();
+      for (const save of saves) await ctx.db.delete(save._id);
+      const reviews = await ctx.db
+        .query("reviews")
+        .withIndex("by_word", (q) => q.eq("wordId", word._id))
+        .collect();
+      for (const review of reviews) await ctx.db.delete(review._id);
+
       await ctx.db.delete(word._id);
       return true;
     }

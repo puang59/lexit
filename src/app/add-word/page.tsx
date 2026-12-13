@@ -1,17 +1,34 @@
 "use client";
 
+import { useUser } from "@clerk/nextjs";
+import { useMutation, useQuery } from "convex/react";
+import {
+  BookmarkCheck,
+  BookmarkPlus,
+  ChevronsLeft,
+  LoaderPinwheel,
+  RefreshCcwIcon,
+  Volume2,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import toast, { Toaster } from "react-hot-toast";
+import QuickAddBookmarklet from "@/components/QuickAddBookmarklet";
+import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useMutation, useQuery } from "convex/react";
-import { api } from "../../../convex/_generated/api";
-import toast, { Toaster } from "react-hot-toast";
-import { useRouter } from "next/navigation";
-import { ChevronsLeft, LoaderPinwheel, RefreshCcwIcon } from "lucide-react";
-import { useEffect, useState, useRef } from "react";
 import WordCard from "@/components/WordCard";
-import { useUser } from "@clerk/nextjs";
-import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
+import { useSavedWordIds } from "@/hooks/useSavedWordIds";
+import { speak } from "@/lib/speech";
+import { api } from "../../../convex/_generated/api";
 import { greetings } from "../consts";
+
+const POS_NAMES: Record<string, string> = {
+  n: "noun",
+  v: "verb",
+  adj: "adjective",
+  adv: "adverb",
+};
 
 const notifySuccess = () => toast.success("Word added successfully!");
 const notifyError = (message: string) => toast.error(`${message}`);
@@ -25,6 +42,10 @@ export default function AddWord() {
   const words = useQuery(api.words.getWords) || [];
   const createWord = useMutation(api.words.createWord);
   const updateCount = useMutation(api.words.updateCount);
+  const saveWord = useMutation(api.study.saveWord);
+  const savedIds = useSavedWordIds(user?.id);
+  const [savingToVault, setSavingToVault] = useState(false);
+  const [partOfSpeech, setPartOfSpeech] = useState<string[]>([]);
 
   const [word, setWord] = useState("");
   const [spelling, setSpelling] = useState("");
@@ -48,10 +69,19 @@ export default function AddWord() {
   useEffect(() => {
     const random = greetings[Math.floor(Math.random() * greetings.length)];
     setGreeting(random);
+
+    // Quick-add: /add-word?word=serendipity (used by the bookmarklet).
+    const prefill = new URLSearchParams(window.location.search)
+      .get("word")
+      ?.trim()
+      .split(/\s+/)[0]
+      ?.replace(/[^A-Za-z'-]/g, "");
+    if (prefill) setWord(prefill.slice(0, 50));
   }, []);
 
   useEffect(() => {
     setDerivations([]);
+    setPartOfSpeech([]);
     setMeaning("");
     setTrigger("");
     setExamples([]);
@@ -65,7 +95,7 @@ export default function AddWord() {
     }, 2000);
 
     return () => {
-      (clearTimeout(convexSearch), clearTimeout(aiSearch));
+      clearTimeout(convexSearch), clearTimeout(aiSearch);
     };
   }, [word]);
 
@@ -265,6 +295,26 @@ export default function AddWord() {
     }
   };
 
+  const fetchPartOfSpeech = async (currentWord: string) => {
+    try {
+      const res = await fetch(
+        `https://api.datamuse.com/words?sp=${encodeURIComponent(currentWord)}&md=p&max=1`,
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const entry = data?.[0];
+      if (!entry || entry.word?.toLowerCase() !== currentWord.toLowerCase())
+        return;
+      const names = (entry.tags ?? [])
+        .map((t: string) => POS_NAMES[t])
+        .filter(Boolean)
+        .slice(0, 2);
+      setPartOfSpeech(names);
+    } catch {
+      // Part of speech is a nice-to-have; ignore lookup failures.
+    }
+  };
+
   useEffect(() => {
     if (!AIDebouncedWord || meaningExists) return;
 
@@ -277,6 +327,7 @@ export default function AddWord() {
 
       await Promise.all([
         fetchDerivation(AIDebouncedWord),
+        fetchPartOfSpeech(AIDebouncedWord),
         fetchMeaning(AIDebouncedWord),
         fetchTrigger(AIDebouncedWord),
         fetchExamples(AIDebouncedWord),
@@ -314,7 +365,10 @@ export default function AddWord() {
       return notifyError("We dont support that yet!");
     if (!word.trim()) return notifyError("Word cannot be empty");
     if (word.includes(" ")) return notifyError("Word cannot contain spaces");
-    if (alreadyExists) return notifyError("Word already exists");
+    if (alreadyExists)
+      return notifyError(
+        "This word is already in Lexit. Save it to your vault below.",
+      );
     if (meaning.trim().length === 0 || examples.length === 0)
       return notifyError(
         "Sit Tight while AI generates the meaning and examples!",
@@ -332,6 +386,7 @@ export default function AddWord() {
         trigger: trigger,
         examples: examples,
         derivation: derivations,
+        partOfSpeech,
       });
       await updateCount();
 
@@ -395,6 +450,26 @@ export default function AddWord() {
     }
   };
 
+  const existingWord =
+    alreadyExists && getWord && getWord.word.length > 0 ? getWord : null;
+  const ownsExisting = !!user && existingWord?.owner === user.id;
+  const existingInVault =
+    !!existingWord && (ownsExisting || savedIds.has(existingWord._id));
+
+  const handleSaveToVault = async () => {
+    if (!existingWord) return;
+    if (!user) return notifyError("Sign in to save words to your vault");
+    setSavingToVault(true);
+    try {
+      await saveWord({ userId: user.id, wordId: existingWord._id });
+      toast.success(`Saved "${existingWord.word}" to your vault`);
+    } catch (error) {
+      notifyError((error as Error).message);
+    } finally {
+      setSavingToVault(false);
+    }
+  };
+
   const handleExchange = () => {
     setWord(spelling);
     setSpelling("");
@@ -427,10 +502,27 @@ export default function AddWord() {
                   setWord(e.target.value);
                 }}
               />
+              {word.trim() && (
+                <button
+                  type="button"
+                  onClick={() => speak(word.trim())}
+                  aria-label={`Pronounce ${word.trim()}`}
+                  title="Pronounce"
+                  className="absolute right-12 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-black dark:hover:text-white cursor-pointer"
+                >
+                  <Volume2 size={16} />
+                </button>
+              )}
               <kbd className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none bg-gray-100 text-gray-500 text-xs px-1.5 py-0.5 rounded border">
                 ⌘K
               </kbd>
             </div>
+
+            {partOfSpeech.length > 0 && !alreadyExists && (
+              <p className="mt-2 text-sm italic text-gray-500">
+                {partOfSpeech.join(", ")}
+              </p>
+            )}
 
             {!suggestionExists && (
               <p className="mt-2 text-sm text-gray-500">
@@ -584,22 +676,44 @@ export default function AddWord() {
             </Button>
           </form>
         </div>
-        {!isSubmitting &&
-          alreadyExists &&
-          getWord &&
-          getWord?.word?.length > 0 && (
-            <div className="flex flex-col mt-5 justify-center items-center">
-              <WordCard
-                word={getWord?.word || ""}
-                meaning={getWord?.meaning || ""}
-                trigger={getWord?.trigger || ""}
-                examples={getWord?.examples || []}
-                derivations={getWord?.derivation || []}
-                currentUserId={user?.id}
-                ownerId={getWord?.owner}
-              />
+        {!isSubmitting && existingWord && (
+          <div className="flex flex-col mt-5 justify-center items-center w-full max-w-3xl mx-auto">
+            <div className="flex items-center gap-3 mb-3 text-sm text-gray-600 dark:text-gray-400">
+              <span>
+                {ownsExisting
+                  ? "You've already added this word."
+                  : "Someone already added this word."}
+              </span>
+              {existingInVault ? (
+                <span className="flex items-center gap-1 text-green-600">
+                  <BookmarkCheck size={16} /> In your vault
+                </span>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSaveToVault}
+                  disabled={savingToVault}
+                  className="cursor-pointer"
+                >
+                  <BookmarkPlus size={16} />
+                  Add to my vault
+                </Button>
+              )}
             </div>
-          )}
+            <WordCard
+              word={existingWord.word}
+              meaning={existingWord.meaning}
+              trigger={existingWord.trigger}
+              examples={existingWord.examples || []}
+              derivations={existingWord.derivation || []}
+              currentUserId={user?.id}
+              ownerId={existingWord.owner}
+              partOfSpeech={existingWord.partOfSpeech}
+            />
+          </div>
+        )}
+        {!word.trim() && <QuickAddBookmarklet />}
         <Toaster position="top-right" />
       </main>
     </SmoothFadeLayout>

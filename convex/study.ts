@@ -27,17 +27,31 @@ async function reviewsByWord(ctx: QueryCtx, userId: string) {
   return map;
 }
 
+/** The user's own words plus words they saved, most recently added first. */
 async function vaultWords(ctx: QueryCtx, userId: string) {
-  return await ctx.db
+  const owned = await ctx.db
     .query("words")
     .withIndex("by_owner", (q) => q.eq("owner", userId))
-    .order("desc")
     .collect();
+  const saves = await ctx.db
+    .query("savedWords")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+
+  const entries = owned.map((w) => ({ word: w, addedAt: w._creationTime }));
+  const ownedIds = new Set(owned.map((w) => w._id));
+  for (const save of saves) {
+    if (ownedIds.has(save.wordId)) continue;
+    const word = await ctx.db.get(save.wordId);
+    if (word) entries.push({ word, addedAt: save._creationTime });
+  }
+  entries.sort((a, b) => b.addedAt - a.addedAt);
+  return entries.map((e) => e.word);
 }
 
 /**
  * Words to study, each paired with the user's review state (null = never
- * reviewed). scope "vault" = the user's own words, "all" = every word.
+ * reviewed). scope "vault" = words the user added or saved, "all" = every word.
  */
 export const getStudyDeck = query({
   args: {
@@ -124,5 +138,48 @@ export const getStudyStats = query({
       day = previousDay(day);
     }
     return { todayCount, streak };
+  },
+});
+
+async function findSave(ctx: QueryCtx, userId: string, wordId: Id<"words">) {
+  return await ctx.db
+    .query("savedWords")
+    .withIndex("by_user_word", (q) =>
+      q.eq("userId", userId).eq("wordId", wordId),
+    )
+    .first();
+}
+
+/** Ids of words the user saved from other people. */
+export const getSavedWordIds = query({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    const saves = await ctx.db
+      .query("savedWords")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect();
+    return saves.map((s) => s.wordId);
+  },
+});
+
+export const saveWord = mutation({
+  args: { userId: v.string(), wordId: v.id("words") },
+  handler: async (ctx, { userId, wordId }) => {
+    if (!userId || userId === "anonymous") throw new Error("Sign in required");
+    const word = await ctx.db.get(wordId);
+    if (!word) throw new Error("Word not found");
+    if (word.owner === userId) return null;
+    const existing = await findSave(ctx, userId, wordId);
+    if (existing) return existing._id;
+    return await ctx.db.insert("savedWords", { userId, wordId });
+  },
+});
+
+export const unsaveWord = mutation({
+  args: { userId: v.string(), wordId: v.id("words") },
+  handler: async (ctx, { userId, wordId }) => {
+    const existing = await findSave(ctx, userId, wordId);
+    if (existing) await ctx.db.delete(existing._id);
+    return !!existing;
   },
 });

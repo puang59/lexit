@@ -1,32 +1,32 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useState, useRef, useEffect } from "react";
-import { Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
 import {
-  SignInButton,
-  SignUpButton,
   SignedIn,
   SignedOut,
+  SignInButton,
+  SignUpButton,
   UserButton,
   useUser,
 } from "@clerk/nextjs";
-import { Fragment } from "react";
-import WordCard from "@/components/WordCard";
-import AlphabetFilter from "@/components/AlphabetFilter";
-import Image from "next/image";
-import NavBar from "@/components/NavBar";
-import Loader from "@/components/Loader";
-import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
-import { useShortcuts } from "@/utility/KeyboardShortcutProvider";
-import { useDebounce } from "@/hooks/useDebounce";
-import { useStates } from "@/store/states";
-
+import { useQuery } from "convex/react";
+import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useRef, useState } from "react";
+import AlphabetFilter from "@/components/AlphabetFilter";
+import Loader from "@/components/Loader";
+import NavBar from "@/components/NavBar";
+import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import WordCard from "@/components/WordCard";
+import { useDebounce } from "@/hooks/useDebounce";
+import { useSavedWordIds } from "@/hooks/useSavedWordIds";
+import { useStates } from "@/store/states";
+import { useShortcuts } from "@/utility/KeyboardShortcutProvider";
+import { api } from "../../convex/_generated/api";
+
 const HelpDialog = dynamic(() => import("@/components/HelpDialog"), {
   ssr: false,
 });
@@ -36,6 +36,7 @@ export default function Home() {
   const wordListRef = useRef<HTMLDivElement>(null);
 
   const { user } = useUser();
+  const savedIds = useSavedWordIds(user?.id);
 
   const [allWords, setAllWords] = useState<any[]>([]);
   const [lastId, setLastId] = useState<string | undefined>(undefined);
@@ -183,6 +184,9 @@ export default function Home() {
                       derivations={word.derivation}
                       currentUserId={user?.id}
                       ownerId={word.owner}
+                      wordId={word._id}
+                      saved={savedIds.has(word._id)}
+                      partOfSpeech={word.partOfSpeech}
                     />
                   </Fragment>
                 ))}

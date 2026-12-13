@@ -13,6 +13,8 @@ import { api } from "../../../convex/_generated/api";
 import { type WordStatus, wordStatus } from "../../../convex/srs";
 
 const HEATMAP_WEEKS = 53;
+/** Fewer weeks on phones so the heatmap fits without scrolling sideways. */
+const HEATMAP_WEEKS_MOBILE = 17;
 const GOAL_KEY = "lexit:dailyGoal";
 
 const STATUS_META: { id: WordStatus; label: string; color: string }[] = [
@@ -56,12 +58,12 @@ function Tile({
   children?: React.ReactNode;
 }) {
   return (
-    <div className={`${panel} p-4 flex flex-col gap-1`}>
+    <div className={`${panel} min-w-0 p-4 sm:p-5 flex flex-col gap-1.5`}>
       <p className={heading}>{label}</p>
-      <p className="text-4xl leading-none tracking-tight tabular-nums">
+      <p className="text-[34px] sm:text-4xl leading-none tracking-tight tabular-nums">
         {value}
       </p>
-      {detail && <p className="text-sm text-zinc-500">{detail}</p>}
+      {detail && <p className="text-sm leading-snug text-zinc-500">{detail}</p>}
       {children}
     </div>
   );
@@ -91,6 +93,15 @@ export default function DashboardPage() {
   const today = localDay(new Date(now));
   const [hoverDay, setHoverDay] = useState<string | null>(null);
   const [hoverBar, setHoverBar] = useState<number | null>(null);
+  const [heatWeeks, setHeatWeeks] = useState(HEATMAP_WEEKS);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const update = () =>
+      setHeatWeeks(mq.matches ? HEATMAP_WEEKS : HEATMAP_WEEKS_MOBILE);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const counts = useMemo(
     () => new Map((overview?.logs ?? []).map((l) => [l.day, l])),
@@ -139,9 +150,9 @@ export default function DashboardPage() {
   // Heatmap columns: weeks (Sunday first), oldest on the left.
   const weeks = useMemo(() => {
     const todayDate = new Date(`${today}T00:00:00`);
-    const start = addDays(today, -(HEATMAP_WEEKS - 1) * 7 - todayDate.getDay());
+    const start = addDays(today, -(heatWeeks - 1) * 7 - todayDate.getDay());
     const cols: { day: string; future: boolean }[][] = [];
-    for (let w = 0; w < HEATMAP_WEEKS; w++) {
+    for (let w = 0; w < heatWeeks; w++) {
       const col = [];
       for (let d = 0; d < 7; d++) {
         const day = addDays(start, w * 7 + d);
@@ -150,7 +161,7 @@ export default function DashboardPage() {
       cols.push(col);
     }
     return cols;
-  }, [today]);
+  }, [today, heatWeeks]);
 
   // Reviews due on each of the next 7 days (overdue counts toward today).
   const upcoming = useMemo(() => {
@@ -214,16 +225,16 @@ export default function DashboardPage() {
 
   return (
     <PageShell>
-      <div className="viz-root h-full overflow-y-auto flex flex-col gap-4 pb-2">
-        <div className="flex items-baseline justify-between gap-2 pt-1">
-          <h1 className="text-3xl leading-none">Dashboard</h1>
+      <div className="viz-root h-full overflow-y-auto overflow-x-hidden no-scrollbar flex flex-col gap-4 pb-2">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2 pt-2 sm:pt-1 pb-1 sm:pb-0">
+          <h1 className="text-4xl sm:text-3xl leading-none">Dashboard</h1>
           <p className="text-sm text-zinc-500">
             {user?.firstName ? `Hi ${user.firstName} — ` : ""}here's how your
             vocabulary is growing.
           </p>
         </div>
         {/* Headline numbers */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <Tile
             label="Streak"
             value={
@@ -269,22 +280,27 @@ export default function DashboardPage() {
           />
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Activity heatmap */}
-          <section className={`${panel} p-4 lg:col-span-2 flex flex-col gap-3`}>
+          <section
+            className={`${panel} min-w-0 p-4 sm:p-5 lg:col-span-2 flex flex-col gap-3`}
+          >
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className={heading}>Daily reviews · last 12 months</h2>
+              <h2 className={heading}>
+                Daily reviews ·{" "}
+                {heatWeeks === HEATMAP_WEEKS ? "last 12 months" : "last 4 months"}
+              </h2>
               <p
                 className="text-sm text-zinc-500 tabular-nums"
                 aria-live="polite"
               >
                 {hoverDay
                   ? `${formatDay(hoverDay, { weekday: "short", month: "short", day: "numeric" })} · ${hovered?.count ?? 0} review${hovered?.count === 1 ? "" : "s"}`
-                  : "Hover a day"}
+                  : "Tap a day"}
               </p>
             </div>
             <div className="overflow-x-auto no-scrollbar">
-              <div className="min-w-[560px] flex flex-col gap-1">
+              <div className="sm:min-w-[560px] flex flex-col gap-1">
                 {/* Month labels above the first week of each month */}
                 <div
                   className="grid gap-[3px] text-[10px] font-sans text-zinc-500"
@@ -311,7 +327,7 @@ export default function DashboardPage() {
                   }}
                   onMouseLeave={() => setHoverDay(null)}
                   role="img"
-                  aria-label="Reviews per day for the last 12 months"
+                  aria-label="Reviews per day"
                 >
                   {weeks.map((col) => (
                     <div key={col[0].day} className="flex flex-col gap-[3px]">
@@ -324,6 +340,7 @@ export default function DashboardPage() {
                             disabled={future}
                             onMouseEnter={() => setHoverDay(day)}
                             onFocus={() => setHoverDay(day)}
+                            onClick={() => setHoverDay(day)}
                             aria-label={`${day}: ${count} reviews`}
                             className={`w-full aspect-square rounded-[3px] ${
                               future ? "opacity-0" : ""
@@ -354,7 +371,7 @@ export default function DashboardPage() {
           </section>
 
           {/* Upcoming reviews */}
-          <section className={`${panel} p-4 flex flex-col gap-3`}>
+          <section className={`${panel} min-w-0 p-4 sm:p-5 flex flex-col gap-3`}>
             <div className="flex items-baseline justify-between gap-2">
               <h2 className={heading}>Due · next 7 days</h2>
               <p className="text-sm text-zinc-500 tabular-nums">
@@ -374,6 +391,7 @@ export default function DashboardPage() {
                   type="button"
                   onMouseEnter={() => setHoverBar(i)}
                   onFocus={() => setHoverBar(i)}
+                  onClick={() => setHoverBar(i)}
                   aria-label={`${u.day}: ${u.count} due`}
                   className="flex-1 h-full flex flex-col justify-end items-center gap-1 cursor-default"
                 >
@@ -405,9 +423,9 @@ export default function DashboardPage() {
           </section>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {/* Vault mastery */}
-          <section className={`${panel} p-4 flex flex-col gap-4`}>
+          <section className={`${panel} min-w-0 p-4 sm:p-5 flex flex-col gap-4`}>
             <h2 className={heading}>Your vault</h2>
             {vaultTotal === 0 ? (
               <p className="text-zinc-500">
@@ -467,7 +485,9 @@ export default function DashboardPage() {
           </section>
 
           {/* Hardest words */}
-          <section className={`${panel} p-4 lg:col-span-2 flex flex-col gap-3`}>
+          <section
+            className={`${panel} min-w-0 p-4 sm:p-5 lg:col-span-2 flex flex-col gap-3`}
+          >
             <div className="flex items-center justify-between gap-2">
               <h2 className={heading}>Words you find hardest</h2>
               {hardest.length > 0 && (
@@ -487,7 +507,7 @@ export default function DashboardPage() {
                   : "Nothing tricky yet — words you forget will show up here."}
               </p>
             ) : (
-              <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
+              <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-3.5">
                 {hardest.map((h) => (
                   <li key={h.wordId} className="min-w-0">
                     <p className="flex items-baseline justify-between gap-2">

@@ -3,7 +3,7 @@
 import { SignInButton, useUser } from "@clerk/nextjs";
 import { cx } from "class-variance-authority";
 import { useQuery } from "convex/react";
-import { Play } from "lucide-react";
+import { ChevronDown, Play } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -188,23 +188,29 @@ export default function Vault() {
                 </span>
               </h1>
               <div className="flex items-center gap-1.5">
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as Sort)}
-                  aria-label="Sort words"
-                  className="h-7 bg-transparent border border-zinc-200 dark:border-zinc-800 rounded-md px-1.5 text-xs font-sans text-zinc-600 dark:text-zinc-400 cursor-pointer"
-                >
-                  {SORTS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value as Sort)}
+                    aria-label="Sort words"
+                    className="appearance-none h-8 md:h-7 bg-transparent border border-zinc-200 dark:border-zinc-800 rounded-md pl-2 pr-6 text-xs font-sans text-zinc-600 dark:text-zinc-400 cursor-pointer"
+                  >
+                    {SORTS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={12}
+                    className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400"
+                  />
+                </div>
                 <Button
                   size="sm"
                   onClick={reviewThese}
                   disabled={!filtered?.length}
-                  className="cursor-pointer h-7"
+                  className="cursor-pointer h-8 md:h-7"
                   title="Study the words in this list"
                 >
                   <Play size={12} />
@@ -219,9 +225,9 @@ export default function Vault() {
                 placeholder="Search your words"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="pr-10"
+                className="h-10 md:h-9 md:pr-10"
               />
-              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-sans text-zinc-400">
+              <kbd className="hidden md:block absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-sans text-zinc-400">
                 ⌘K
               </kbd>
             </div>
@@ -232,7 +238,7 @@ export default function Vault() {
                   type="button"
                   onClick={() => setFilter(id)}
                   className={cx(
-                    "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-sans cursor-pointer transition-colors border",
+                    "shrink-0 rounded-full px-3 py-1 md:px-2.5 md:py-0.5 text-xs font-sans cursor-pointer transition-colors border",
                     filter === id
                       ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-black dark:border-white"
                       : "border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900",

@@ -492,20 +492,20 @@ export default function AddWord() {
 
   return (
     <PageShell>
-      <div className="h-full grid gap-4 md:grid-cols-[minmax(300px,380px)_1fr] auto-rows-[minmax(0,1fr)] overflow-y-auto md:overflow-hidden">
+      <div className="h-full flex flex-col gap-4 overflow-y-auto no-scrollbar md:grid md:grid-cols-[minmax(300px,380px)_1fr] md:auto-rows-[minmax(0,1fr)] md:overflow-hidden">
         {/* Input */}
         <form
           onSubmit={handleSubmit}
-          className={`${panel} flex flex-col min-h-[320px]`}
+          className={`${panel} shrink-0 md:shrink flex flex-col md:min-h-[320px]`}
         >
-          <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-4">
+          <div className="md:flex-1 md:min-h-0 md:overflow-y-auto p-5 md:p-6 flex flex-col gap-4">
             <button
               type="button"
               onClick={() => router.push("/")}
               className="self-start flex items-center gap-1 text-sm font-sans text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
             >
               <ChevronsLeft size={14} /> Back
-              <kbd className="text-[11px] opacity-60">b</kbd>
+              <kbd className="hidden md:inline text-[11px] opacity-60">b</kbd>
             </button>
             <h1 className="text-3xl leading-tight">{greeting}</h1>
 
@@ -527,7 +527,7 @@ export default function AddWord() {
                     handleExchange();
                   }
                 }}
-                className="h-11 text-lg pr-20"
+                className="h-12 md:h-11 text-lg pr-12 md:pr-20"
               />
               {typedWord && (
                 <button
@@ -535,12 +535,12 @@ export default function AddWord() {
                   onClick={() => speak(typedWord)}
                   aria-label={`Pronounce ${typedWord}`}
                   title="Pronounce"
-                  className="absolute right-10 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+                  className="absolute right-2 md:right-10 top-1/2 -translate-y-1/2 p-2 md:p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
                 >
                   <Volume2 size={16} />
                 </button>
               )}
-              <kbd className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-sans text-zinc-400">
+              <kbd className="hidden md:block absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-sans text-zinc-400">
                 ⌘K
               </kbd>
             </div>
@@ -599,7 +599,7 @@ export default function AddWord() {
             <Button
               type="submit"
               disabled={isSubmitting || alreadyExists}
-              className="w-full h-10 cursor-pointer text-base"
+              className="w-full h-11 md:h-10 cursor-pointer text-base"
             >
               {isSubmitting
                 ? "Adding..."
@@ -611,13 +611,17 @@ export default function AddWord() {
                       ? "Waiting for the details..."
                       : "Add word"}
             </Button>
-            {!typedWord && <QuickAddBookmarklet />}
+            {!typedWord && (
+              <div className="hidden md:block">
+                <QuickAddBookmarklet />
+              </div>
+            )}
           </div>
         </form>
 
         {/* Preview */}
         <section
-          className={`${panel} min-h-[320px] overflow-y-auto p-6 sm:p-10`}
+          className={`${panel} shrink-0 md:shrink min-h-[240px] md:min-h-[320px] md:overflow-y-auto px-5 py-6 sm:p-10`}
         >
           {!isSubmitting && existingWord ? (
             <div className="flex flex-col gap-6">

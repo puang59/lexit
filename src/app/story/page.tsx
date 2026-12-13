@@ -155,10 +155,12 @@ export default function StoryPage() {
 
   return (
     <PageShell>
-      <div className="h-full grid gap-4 md:grid-cols-[1fr_minmax(260px,340px)] auto-rows-[minmax(0,1fr)] overflow-y-auto md:overflow-hidden">
+      <div className="h-full flex flex-col gap-4 overflow-y-auto no-scrollbar md:grid md:grid-cols-[1fr_minmax(260px,340px)] md:auto-rows-[minmax(0,1fr)] md:overflow-hidden">
         {/* Story */}
-        <section className={`${panel} flex flex-col min-h-[360px]`}>
-          <header className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
+        <section
+          className={`${panel} shrink-0 md:shrink flex flex-col min-h-[360px]`}
+        >
+          <header className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 md:px-6 py-5 md:py-4 border-b border-zinc-200 dark:border-zinc-800">
             <div>
               <h1 className="text-2xl leading-tight">Story mode</h1>
               <p className="text-sm text-zinc-500">
@@ -173,10 +175,12 @@ export default function StoryPage() {
               className={`${btn} bg-zinc-900 text-white dark:bg-white dark:text-black`}
             >
               {story ? "New story" : "Write me a story"}
-              <kbd className="ml-1.5 text-[11px] opacity-60">n</kbd>
+              <kbd className="hidden md:inline ml-1.5 text-[11px] opacity-60">
+                n
+              </kbd>
             </button>
           </header>
-          <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-10">
+          <div className="flex-1 md:min-h-0 md:overflow-y-auto px-5 py-6 sm:p-10">
             {!deck ? (
               <p className="text-zinc-500">Loading words...</p>
             ) : deck.length === 0 ? (
@@ -213,7 +217,9 @@ export default function StoryPage() {
         </section>
 
         {/* Words in this story */}
-        <section className={`${panel} flex flex-col min-h-[240px]`}>
+        <section
+          className={`${panel} shrink-0 md:shrink flex flex-col min-h-[200px] md:min-h-[240px]`}
+        >
           <header className="shrink-0 flex items-center justify-between gap-2 px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
             <h2 className="text-lg">Words in this story</h2>
             {story && !loading && (
@@ -223,11 +229,13 @@ export default function StoryPage() {
                 className={`${btn} border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900`}
               >
                 {showMeanings ? "Hide" : "Show"} meanings
-                <kbd className="ml-1.5 text-[11px] opacity-60">m</kbd>
+                <kbd className="hidden md:inline ml-1.5 text-[11px] opacity-60">
+                  m
+                </kbd>
               </button>
             )}
           </header>
-          <div className="flex-1 min-h-0 overflow-y-auto p-5">
+          <div className="flex-1 md:min-h-0 md:overflow-y-auto p-5">
             {story && !loading ? (
               <ul className="flex flex-col gap-4">
                 {words.map((w) => (

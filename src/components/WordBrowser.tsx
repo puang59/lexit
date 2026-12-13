@@ -104,13 +104,13 @@ export default function WordBrowser<T extends Doc<"words">>({
           showDetailOnMobile && selected ? "hidden md:flex" : "flex"
         }`}
       >
-        <div className="shrink-0 p-3 flex flex-col gap-2.5 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="shrink-0 p-4 md:p-3 flex flex-col gap-3 md:gap-2.5 border-b border-zinc-200 dark:border-zinc-800">
           {header}
         </div>
         <div
           ref={listRef}
           onScroll={handleScroll}
-          className="flex-1 min-h-0 overflow-y-auto p-1.5"
+          className="flex-1 min-h-0 overflow-y-auto p-2 md:p-1.5"
         >
           {items === undefined ? (
             <div className="py-10">
@@ -119,7 +119,7 @@ export default function WordBrowser<T extends Doc<"words">>({
           ) : visible.length === 0 ? (
             <div className="py-10 px-4 text-center text-zinc-500">{empty}</div>
           ) : (
-            <ul className="flex flex-col gap-0.5">
+            <ul className="flex flex-col gap-1 md:gap-0.5">
               {visible.map((w) => {
                 const active = selected?._id === w._id;
                 return (
@@ -128,7 +128,7 @@ export default function WordBrowser<T extends Doc<"words">>({
                       type="button"
                       data-id={w._id}
                       onClick={() => select(w._id)}
-                      className={`w-full text-left rounded-lg px-3 py-2 cursor-pointer transition-colors ${
+                      className={`w-full text-left rounded-lg px-3 py-3 md:py-2 cursor-pointer transition-colors ${
                         active
                           ? "bg-zinc-100 dark:bg-zinc-800/80"
                           : "hover:bg-zinc-50 dark:hover:bg-zinc-900"
@@ -140,7 +140,7 @@ export default function WordBrowser<T extends Doc<"words">>({
                         </span>
                         {renderMeta?.(w)}
                       </span>
-                      <span className="block text-sm text-zinc-500 truncate">
+                      <span className="block mt-0.5 md:mt-0 text-sm text-zinc-500 truncate">
                         {w.meaning}
                       </span>
                     </button>
@@ -160,7 +160,7 @@ export default function WordBrowser<T extends Doc<"words">>({
       {/* Detail */}
       <section
         ref={detailRef}
-        className={`${panel} min-h-0 overflow-y-auto p-6 sm:p-10 ${
+        className={`${panel} min-h-0 overflow-y-auto px-5 py-6 sm:p-10 ${
           showDetailOnMobile && selected ? "block" : "hidden md:block"
         }`}
       >
@@ -190,7 +190,7 @@ export function LetterBar({
   const base =
     "shrink-0 min-w-6 h-6 px-1 rounded text-xs font-sans cursor-pointer transition-colors disabled:opacity-30 disabled:cursor-default";
   return (
-    <div className="flex gap-0.5 overflow-x-auto no-scrollbar">
+    <div className="hidden md:flex gap-0.5 overflow-x-auto no-scrollbar">
       <button
         type="button"
         onClick={() => onSelect(null)}

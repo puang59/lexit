@@ -7,7 +7,7 @@ import {
   UserButton,
 } from "@clerk/nextjs";
 import { Analytics } from "@vercel/analytics/next";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Instrument_Serif } from "next/font/google";
 import AppToaster from "@/components/AppToaster";
 import Notification from "@/components/Notification";
@@ -20,6 +20,12 @@ const InstrumentSerif = Instrument_Serif({
   subsets: ["latin"],
   weight: "400",
 });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   title: "Lexit",
@@ -79,7 +85,7 @@ export default function RootLayout({
               <AppToaster />
               <div className="flex-1 min-h-0">{children}</div>
               <Analytics />
-              <footer className="shrink-0 text-center py-2 text-xs text-gray-500">
+              <footer className="hidden md:block shrink-0 text-center py-2 text-xs text-gray-500">
                 <span className="mr-3">
                   This is Open Source •{" "}
                   <a

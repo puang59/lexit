@@ -9,7 +9,7 @@ import {
 } from "@clerk/nextjs";
 import { LayoutDashboard } from "lucide-react";
 import HelpDialog from "@/components/HelpDialog";
-import NavBar from "@/components/NavBar";
+import NavBar, { MobileTabBar } from "@/components/NavBar";
 import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
 import { Button } from "@/components/ui/button";
 
@@ -29,7 +29,7 @@ export default function PageShell({
     <SmoothFadeLayout className="h-full">
       <main className="viz-root h-full flex flex-col text-zinc-900 dark:text-zinc-200">
         <header
-          className={`shrink-0 flex items-center gap-3 h-14 w-full ${max} mx-auto px-4 sm:px-6`}
+          className={`shrink-0 flex items-center gap-2 sm:gap-3 h-14 w-full ${max} mx-auto px-5 sm:px-6`}
         >
           <NavBar />
           <SignedOut>
@@ -39,7 +39,9 @@ export default function PageShell({
               </Button>
             </SignInButton>
             <SignUpButton>
-              <Button size="sm">Sign Up</Button>
+              <Button size="sm" className="hidden sm:inline-flex">
+                Sign Up
+              </Button>
             </SignUpButton>
           </SignedOut>
           <SignedIn>
@@ -55,10 +57,11 @@ export default function PageShell({
           </SignedIn>
         </header>
         <div
-          className={`flex-1 min-h-0 w-full ${max} mx-auto px-4 sm:px-6 pb-3`}
+          className={`flex-1 min-h-0 w-full ${max} mx-auto px-4 sm:px-6 pb-4 md:pb-3`}
         >
           {children}
         </div>
+        <MobileTabBar />
         <HelpDialog />
       </main>
     </SmoothFadeLayout>

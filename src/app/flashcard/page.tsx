@@ -234,7 +234,7 @@ export default function Flashcard() {
     );
 
   const segment = (active: boolean) =>
-    `px-2.5 py-1 rounded-md text-sm font-sans cursor-pointer transition-colors ${
+    `px-2.5 py-1.5 md:py-1 rounded-md text-sm font-sans text-center whitespace-nowrap cursor-pointer transition-colors ${
       active
         ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-700 dark:text-white"
         : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
@@ -251,11 +251,10 @@ export default function Flashcard() {
 
   return (
     <PageShell>
-      <div className="h-full flex flex-col gap-3">
+      <div className="h-full flex flex-col gap-4 md:gap-3">
         {/* Toolbar: deck, mode and progress */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {isCustom ? (
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-3 pt-1 md:pt-0">
+          {isCustom ? (
               <div className="flex items-center gap-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 px-3 py-1 text-sm font-sans">
                 Vault selection · {queue.length} left
                 <button
@@ -276,36 +275,46 @@ export default function Flashcard() {
                       onClick={() => switchScope(s)}
                       className={segment(scope === s)}
                     >
-                      {s === "vault" ? "My vault" : "All words"}
+                      {s === "vault" ? (
+                        <>
+                          <span className="sm:hidden">Vault</span>
+                          <span className="hidden sm:inline">My vault</span>
+                        </>
+                      ) : (
+                        <>
+                          All<span className="hidden sm:inline"> words</span>
+                        </>
+                      )}
                     </button>
                   ))}
                 </div>
               )
             )}
-            <div className={segmentGroup}>
-              {MODES.map(({ mode, label, hint }) => (
-                <button
-                  key={mode}
-                  type="button"
-                  title={hint}
-                  onClick={() => setStudyMode(mode)}
-                  className={segment(studyMode === mode)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          <div
+            className="order-last md:order-none w-full md:w-auto md:mr-auto grid grid-cols-4 md:flex rounded-lg bg-zinc-100 dark:bg-zinc-900 p-0.5"
+          >
+            {MODES.map(({ mode, label, hint }) => (
+              <button
+                key={mode}
+                type="button"
+                title={hint}
+                onClick={() => setStudyMode(mode)}
+                className={segment(studyMode === mode)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {userId ? (
-            <div className="flex items-center gap-4 text-sm font-sans text-zinc-500">
+            <div className="flex items-center gap-3.5 md:gap-4 text-sm font-sans text-zinc-500">
               <button
                 type="button"
                 onClick={cycleGoal}
                 title="Daily goal — click to change"
                 className="flex items-center gap-2 cursor-pointer"
               >
-                <span className="w-16 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                <span className="w-10 md:w-16 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                   <span
                     className="block h-full bg-zinc-900 dark:bg-white transition-all"
                     style={{ width: `${goalPct}%` }}
@@ -323,11 +332,11 @@ export default function Flashcard() {
                 />
                 {stats?.streak ?? 0}
               </span>
-              <span>{dueCount} due</span>
+              <span className="whitespace-nowrap">{dueCount} due</span>
             </div>
           ) : (
             <p className="text-sm font-sans text-zinc-500">
-              Practicing random words ·{" "}
+              <span className="hidden sm:inline">Practicing random words · </span>
               <SignInButton>
                 <button type="button" className="underline cursor-pointer">
                   sign in

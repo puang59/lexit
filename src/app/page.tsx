@@ -78,7 +78,7 @@ export default function Home() {
                   alt="Lexit"
                   width={36}
                   height={36}
-                  className="dark:invert"
+                  className="hidden md:block dark:invert"
                 />
                 <span className="text-sm text-zinc-500">
                   {wordsCount ? `${wordsCount} words` : ""}
@@ -86,10 +86,12 @@ export default function Home() {
               </div>
               <Link
                 href="/add-word"
-                className="inline-flex items-center gap-1 rounded-md bg-zinc-900 text-white dark:bg-white dark:text-black px-2.5 py-1 text-sm"
+                className="inline-flex items-center gap-1 rounded-md bg-zinc-900 text-white dark:bg-white dark:text-black px-3 py-1.5 md:px-2.5 md:py-1 text-sm"
               >
                 <Plus size={14} /> Add word
-                <kbd className="ml-1 text-[11px] font-sans opacity-60">a</kbd>
+                <kbd className="hidden md:inline ml-1 text-[11px] font-sans opacity-60">
+                  a
+                </kbd>
               </Link>
             </div>
             <div className="relative">
@@ -99,9 +101,9 @@ export default function Home() {
                 placeholder="Search words"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="pr-10 dark:text-gray-300"
+                className="h-10 md:h-9 md:pr-10 dark:text-gray-300"
               />
-              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-sans text-zinc-400">
+              <kbd className="hidden md:block absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-sans text-zinc-400">
                 ⌘K
               </kbd>
             </div>

@@ -13,27 +13,35 @@ import { Flame } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast, { Toaster } from "react-hot-toast";
+import StudyCard, { type CardMode } from "@/components/flashcard/StudyCard";
 import HelpDialog from "@/components/HelpDialog";
 import NavBar from "@/components/NavBar";
 import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
 import { Button } from "@/components/ui/button";
-import { buildQueue, type DeckWord, escapeRegExp, localDay } from "@/lib/study";
+import { hashString } from "@/lib/answer";
+import { buildQueue, type DeckWord, localDay } from "@/lib/study";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { formatDue, type Rating, schedule } from "../../../convex/srs";
+import type { Rating } from "../../../convex/srs";
 
 type Scope = "vault" | "all";
+type StudyMode = CardMode | "mixed";
 
 const GOAL_OPTIONS = [5, 10, 20, 30];
 const GOAL_KEY = "lexit:dailyGoal";
+const MODE_KEY = "lexit:studyMode";
 
-const RATINGS: { rating: Rating; label: string; key: string }[] = [
-  { rating: "forgot", label: "Forgot", key: "1" },
-  { rating: "hard", label: "Hard", key: "2" },
-  { rating: "good", label: "Got it", key: "3" },
+const MODES: { mode: StudyMode; label: string; hint: string }[] = [
+  {
+    mode: "classic",
+    label: "Classic",
+    hint: "See the word, recall the meaning",
+  },
+  { mode: "reverse", label: "Reverse", hint: "See the meaning, type the word" },
+  { mode: "cloze", label: "Fill in", hint: "Complete an example sentence" },
+  { mode: "mixed", label: "Mixed", hint: "A bit of everything" },
 ];
-
-const emptyReveal = { meaning: false, trigger: false, examples: false };
+const CARD_MODES: CardMode[] = ["classic", "reverse", "cloze"];
 
 function useNow(intervalMs = 30_000) {
   const [now, setNow] = useState(() => Date.now());
@@ -44,40 +52,26 @@ function useNow(intervalMs = 30_000) {
   return now;
 }
 
-function useDailyGoal() {
-  const [goal, setGoal] = useState(10);
+/** A setting persisted in localStorage (read after mount to avoid SSR mismatch). */
+function useStoredSetting<T extends string | number>(
+  key: string,
+  initial: T,
+  allowed: readonly T[],
+) {
+  const [value, setValue] = useState<T>(initial);
   useEffect(() => {
-    const saved = Number(localStorage.getItem(GOAL_KEY));
-    if (GOAL_OPTIONS.includes(saved)) setGoal(saved);
-  }, []);
-  const cycleGoal = () => {
-    const next =
-      GOAL_OPTIONS[(GOAL_OPTIONS.indexOf(goal) + 1) % GOAL_OPTIONS.length];
-    setGoal(next);
-    localStorage.setItem(GOAL_KEY, String(next));
+    const raw = localStorage.getItem(key);
+    const parsed = (typeof initial === "number" ? Number(raw) : raw) as T;
+    if (allowed.includes(parsed)) setValue(parsed);
+  }, [key, initial, allowed]);
+  const update = (next: T) => {
+    setValue(next);
+    localStorage.setItem(key, String(next));
   };
-  return { goal, cycleGoal };
+  return [value, update] as const;
 }
 
-function Highlighted({ text, word }: { text: string; word: string }) {
-  const regex = new RegExp(`(\\b${escapeRegExp(word)}\\w*)`, "gi");
-  const parts = text.split(regex);
-  return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static split of a string
-          <strong key={i} className="font-semibold">
-            {part}
-          </strong>
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: static split of a string
-          <span key={i}>{part}</span>
-        ),
-      )}
-    </>
-  );
-}
+const ALL_MODES = MODES.map((m) => m.mode);
 
 export default function Flashcard() {
   const { user, isLoaded } = useUser();
@@ -96,12 +90,18 @@ export default function Flashcard() {
     userId ? { userId, today } : "skip",
   );
   const reviewWord = useMutation(api.study.reviewWord);
-  const { goal, cycleGoal } = useDailyGoal();
+  const [goal, setGoal] = useStoredSetting(GOAL_KEY, 10, GOAL_OPTIONS);
+  const [studyMode, setStudyMode] = useStoredSetting<StudyMode>(
+    MODE_KEY,
+    "classic",
+    ALL_MODES,
+  );
   const now = useNow();
 
   const [currentId, setCurrentId] = useState<Id<"words"> | null>(null);
   const [pending, setPending] = useState<Set<string>>(new Set());
-  const [revealed, setRevealed] = useState(emptyReveal);
+  // Bumped on every pick so the card resets even if the same word repeats.
+  const [cardNonce, setCardNonce] = useState(0);
 
   const isSrs = !!userId;
 
@@ -123,7 +123,6 @@ export default function Flashcard() {
 
   const pickNext = useCallback(
     (exclude?: string) => {
-      setRevealed(emptyReveal);
       const candidates = queue.filter((w) => w._id !== exclude);
       if (candidates.length === 0) {
         setCurrentId(null);
@@ -134,6 +133,7 @@ export default function Flashcard() {
         ? candidates[0]
         : candidates[Math.floor(Math.random() * candidates.length)];
       setCurrentId(next._id);
+      setCardNonce((n) => n + 1);
     },
     [queue, isSrs],
   );
@@ -149,7 +149,6 @@ export default function Flashcard() {
     if (next === scope) return;
     setScope(next);
     setCurrentId(null);
-    setRevealed(emptyReveal);
   };
 
   const rate = useCallback(
@@ -173,49 +172,32 @@ export default function Flashcard() {
     [wordData, userId, reviewWord, pickNext],
   );
 
-  const hasExamples = !!wordData?.examples?.length;
-  const fullyRevealed =
-    revealed.meaning && revealed.trigger && (revealed.examples || !hasExamples);
+  const onNext = useCallback(() => {
+    if (wordData) pickNext(wordData._id);
+  }, [wordData, pickNext]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      if (!wordData) return;
-
-      if (isSrs && revealed.meaning) {
-        const match = RATINGS.find((r) => r.key === event.key);
-        if (match) {
-          event.preventDefault();
-          rate(match.rating);
-          return;
-        }
-      }
-
-      if (event.code === "Space" || event.code === "Enter") {
-        event.preventDefault();
-        if (!revealed.meaning) setRevealed((p) => ({ ...p, meaning: true }));
-        else if (!revealed.trigger)
-          setRevealed((p) => ({ ...p, trigger: true }));
-        else if (!revealed.examples && hasExamples)
-          setRevealed((p) => ({ ...p, examples: true }));
-        else if (!isSrs) pickNext(wordData._id);
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [wordData, revealed, isSrs, hasExamples, rate, pickNext]);
+  // Each card gets a stable mode; "mixed" varies it per word and per review.
+  const cardMode: CardMode =
+    studyMode !== "mixed"
+      ? studyMode
+      : CARD_MODES[
+          hashString(`${wordData?._id}:${wordData?.review?.reps ?? 0}`) %
+            CARD_MODES.length
+        ];
 
   const todayCount = stats?.todayCount ?? 0;
   const goalPct = Math.min(100, Math.round((todayCount / goal) * 100));
+  const cycleGoal = () =>
+    setGoal(
+      GOAL_OPTIONS[(GOAL_OPTIONS.indexOf(goal) + 1) % GOAL_OPTIONS.length],
+    );
+
+  const pill = (active: boolean) =>
+    `px-3 py-1 rounded-sm cursor-pointer transition-colors ${
+      active
+        ? "bg-black text-white dark:bg-white dark:text-black"
+        : "text-zinc-600 dark:text-zinc-400"
+    }`;
 
   return (
     <SmoothFadeLayout>
@@ -236,53 +218,65 @@ export default function Flashcard() {
         </header>
 
         <div className="flex flex-col flex-1 items-center justify-center w-full max-w-lg mx-auto px-4 mt-4 sm:mt-0 pb-16 overflow-y-auto">
-          {/* Deck + progress */}
+          {/* Deck, mode and progress */}
           <div className="flex flex-col items-center gap-3 mb-6 w-full">
-            {userId ? (
-              <>
-                <div className="flex rounded-sm border border-zinc-300 dark:border-zinc-700 p-0.5 text-sm">
+            <div className="flex flex-wrap justify-center gap-2 text-sm">
+              {userId && (
+                <div className="flex rounded-sm border border-zinc-300 dark:border-zinc-700 p-0.5">
                   {(["vault", "all"] as Scope[]).map((s) => (
                     <button
                       key={s}
                       type="button"
                       onClick={() => switchScope(s)}
-                      className={`px-3 py-1 rounded-sm cursor-pointer transition-colors ${
-                        scope === s
-                          ? "bg-black text-white dark:bg-white dark:text-black"
-                          : "text-zinc-600 dark:text-zinc-400"
-                      }`}
+                      className={pill(scope === s)}
                     >
                       {s === "vault" ? "My vault" : "All words"}
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center gap-4 text-sm text-zinc-600 dark:text-zinc-400">
+              )}
+              <div className="flex rounded-sm border border-zinc-300 dark:border-zinc-700 p-0.5">
+                {MODES.map(({ mode, label, hint }) => (
                   <button
+                    key={mode}
                     type="button"
-                    onClick={cycleGoal}
-                    title="Click to change your daily goal"
-                    className="flex items-center gap-2 cursor-pointer"
+                    title={hint}
+                    onClick={() => setStudyMode(mode)}
+                    className={pill(studyMode === mode)}
                   >
-                    <span className="w-20 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                      <span
-                        className="block h-full bg-black dark:bg-white transition-all"
-                        style={{ width: `${goalPct}%` }}
-                      />
-                    </span>
-                    {todayCount}/{goal} today
+                    {label}
                   </button>
-                  <span className="flex items-center gap-1">
-                    <Flame
-                      size={14}
-                      className={
-                        (stats?.streak ?? 0) > 0 ? "text-orange-500" : ""
-                      }
+                ))}
+              </div>
+            </div>
+
+            {userId ? (
+              <div className="flex items-center gap-4 text-sm text-zinc-600 dark:text-zinc-400">
+                <button
+                  type="button"
+                  onClick={cycleGoal}
+                  title="Click to change your daily goal"
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="w-20 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                    <span
+                      className="block h-full bg-black dark:bg-white transition-all"
+                      style={{ width: `${goalPct}%` }}
                     />
-                    {stats?.streak ?? 0}-day streak
                   </span>
-                  <span>{dueCount} due</span>
-                </div>
-              </>
+                  {todayCount}/{goal} today
+                </button>
+                <span className="flex items-center gap-1">
+                  <Flame
+                    size={14}
+                    className={
+                      (stats?.streak ?? 0) > 0 ? "text-orange-500" : ""
+                    }
+                  />
+                  {stats?.streak ?? 0}-day streak
+                </span>
+                <span>{dueCount} due</span>
+              </div>
             ) : (
               <p className="text-sm text-zinc-500 text-center">
                 Practicing random words.{" "}
@@ -332,132 +326,16 @@ export default function Flashcard() {
               </div>
             )
           ) : (
-            <>
-              <div className="flex flex-col w-full bg-transparent border-2 border-dotted border-zinc-300 dark:border-zinc-700 rounded-lg p-5 sm:p-8 text-center gap-5 relative">
-                {isSrs && (
-                  <span className="absolute top-2 right-3 text-xs text-zinc-400">
-                    {wordData.review ? "review" : "new"} · {queue.length} left
-                  </span>
-                )}
-                <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight break-words">
-                  {wordData.word}
-                </h2>
-
-                <div className="flex flex-col gap-5 text-base sm:text-lg relative z-10 w-full mt-2 text-left">
-                  <button
-                    type="button"
-                    className="relative cursor-pointer text-left"
-                    onClick={() =>
-                      setRevealed((p) => ({ ...p, meaning: true }))
-                    }
-                  >
-                    <span className="font-semibold text-zinc-500 text-sm block uppercase tracking-wide mb-1">
-                      Meaning
-                    </span>
-                    <div
-                      className={`transition-all duration-300 ease-in-out ${!revealed.meaning ? "blur-[6px] select-none opacity-40" : "blur-0 opacity-100"}`}
-                    >
-                      <p className="text-zinc-800 dark:text-zinc-200">
-                        {wordData.meaning}
-                      </p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="relative cursor-pointer text-left border-t border-zinc-200 dark:border-zinc-800 pt-4"
-                    onClick={() =>
-                      setRevealed((p) => ({ ...p, trigger: true }))
-                    }
-                  >
-                    <span className="font-semibold text-zinc-500 text-sm block uppercase tracking-wide mb-1">
-                      Trigger
-                    </span>
-                    <div
-                      className={`transition-all duration-300 ease-in-out ${!revealed.trigger ? "blur-[6px] select-none opacity-40" : "blur-0 opacity-100"}`}
-                    >
-                      <p className="text-zinc-800 dark:text-zinc-300 italic">
-                        {wordData.trigger}
-                      </p>
-                    </div>
-                  </button>
-
-                  {hasExamples && (
-                    <button
-                      type="button"
-                      className="relative cursor-pointer text-left border-t border-zinc-200 dark:border-zinc-800 pt-4"
-                      onClick={() =>
-                        setRevealed((p) => ({ ...p, examples: true }))
-                      }
-                    >
-                      <span className="font-semibold text-zinc-500 text-sm block uppercase tracking-wide mb-2">
-                        Examples
-                      </span>
-                      <div
-                        className={`transition-all duration-300 ease-in-out ${!revealed.examples ? "blur-[6px] select-none opacity-40" : "blur-0 opacity-100"}`}
-                      >
-                        <ul className="text-left flex flex-col gap-1 list-disc list-inside">
-                          {wordData.examples.map((ex) => (
-                            <li
-                              key={ex}
-                              className="text-zinc-800 dark:text-zinc-300"
-                            >
-                              <Highlighted text={ex} word={wordData.word} />
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-8 flex gap-3 min-h-14 items-center">
-                {isSrs ? (
-                  revealed.meaning ? (
-                    RATINGS.map(({ rating, label, key }) => (
-                      <Button
-                        key={rating}
-                        variant={rating === "good" ? "default" : "outline"}
-                        className="px-5 py-6 text-base font-medium rounded-sm border-zinc-300 dark:border-zinc-800 flex flex-col gap-0 h-auto cursor-pointer"
-                        onClick={() => rate(rating)}
-                      >
-                        <span>
-                          {label} <span className="opacity-60">[{key}]</span>
-                        </span>
-                        <span className="text-xs opacity-60">
-                          {formatDue(
-                            schedule(wordData.review, rating, now),
-                            now,
-                          )}
-                        </span>
-                      </Button>
-                    ))
-                  ) : (
-                    <p className="text-sm text-zinc-500">
-                      Try to recall it, then press{" "}
-                      <kbd className="bg-gray-100 text-gray-600 text-xs px-1.5 py-0.5 rounded border dark:bg-zinc-700 dark:text-gray-300">
-                        Space
-                      </kbd>{" "}
-                      to reveal
-                    </p>
-                  )
-                ) : (
-                  <Button
-                    variant="outline"
-                    className="px-8 py-6 text-lg font-medium transition-all rounded-sm border-zinc-300 dark:border-zinc-800"
-                    onClick={() => pickNext(wordData._id)}
-                  >
-                    Next Word
-                  </Button>
-                )}
-              </div>
-              {isSrs && fullyRevealed && (
-                <p className="mt-3 text-xs text-zinc-400">
-                  How well did you remember it?
-                </p>
-              )}
-            </>
+            <StudyCard
+              key={`${cardNonce}:${wordData._id}:${cardMode}`}
+              word={wordData}
+              mode={cardMode}
+              isSrs={isSrs}
+              now={now}
+              queueLeft={queue.length}
+              onRate={rate}
+              onNext={onNext}
+            />
           )}
         </div>
         <HelpDialog />

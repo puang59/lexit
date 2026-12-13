@@ -13,11 +13,12 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import Highlighted from "@/components/Highlighted";
+import PageShell, { panel } from "@/components/PageShell";
 import QuickAddBookmarklet from "@/components/QuickAddBookmarklet";
-import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import WordCard from "@/components/WordCard";
+import WordDetail from "@/components/WordDetail";
 import { useSavedWordIds } from "@/hooks/useSavedWordIds";
 import { speak } from "@/lib/speech";
 import { api } from "../../../convex/_generated/api";
@@ -475,28 +476,45 @@ export default function AddWord() {
     setSpelling("");
   };
 
+  const typedWord = word.trim();
+  const waitingForAI =
+    !!typedWord && !alreadyExists && AIDebouncedWord !== word;
+  const hasPreview =
+    meaning.length > 0 ||
+    examples.length > 0 ||
+    trigger.length > 0 ||
+    meaningLoading ||
+    examplesLoading ||
+    triggerLoading;
+  const canSubmit =
+    !!typedWord && !alreadyExists && !!meaning.trim() && examples.length > 0;
+
   return (
-    <SmoothFadeLayout>
-      <main className="flex flex-col items-center justify-center text-black h-screen overflow-hidden dark:text-gray-300">
-        <div className="w-full max-w-3xl mx-auto px-6">
-          <Button
-            variant="outline"
-            className="mb-10 cursor-pointer"
-            onClick={() => router.push("/")}
-          >
-            <ChevronsLeft size={16} />
-            Back [b]
-          </Button>
-        </div>
-        <div className="w-full max-w-3xl mx-auto px-6">
-          <h1 className="text-3xl">{greeting}</h1>
-          <form className="mt-1" onSubmit={handleSubmit}>
-            <div className="relative mt-5">
+    <PageShell>
+      <div className="h-full grid gap-4 md:grid-cols-[minmax(300px,380px)_1fr] auto-rows-[minmax(0,1fr)] overflow-y-auto md:overflow-hidden">
+        {/* Input */}
+        <form
+          onSubmit={handleSubmit}
+          className={`${panel} flex flex-col min-h-[320px]`}
+        >
+          <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-4">
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="self-start flex items-center gap-1 text-sm font-sans text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+            >
+              <ChevronsLeft size={14} /> Back
+              <kbd className="text-[11px] opacity-60">b</kbd>
+            </button>
+            <h1 className="text-3xl leading-tight">{greeting}</h1>
+
+            <div className="relative">
               <Input
                 ref={wordInputRef}
                 type="text"
                 name="word"
-                placeholder="Enter new word"
+                placeholder="Enter a new word"
+                autoComplete="off"
                 value={word}
                 onChange={(e) => {
                   setWord(e.target.value);
@@ -508,224 +526,261 @@ export default function AddWord() {
                     handleExchange();
                   }
                 }}
+                className="h-11 text-lg pr-20"
               />
-              {word.trim() && (
+              {typedWord && (
                 <button
                   type="button"
-                  onClick={() => speak(word.trim())}
-                  aria-label={`Pronounce ${word.trim()}`}
+                  onClick={() => speak(typedWord)}
+                  aria-label={`Pronounce ${typedWord}`}
                   title="Pronounce"
-                  className="absolute right-12 top-1/2 -translate-y-1/2 p-1 text-gray-500 hover:text-black dark:hover:text-white cursor-pointer"
+                  className="absolute right-10 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
                 >
                   <Volume2 size={16} />
                 </button>
               )}
-              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none bg-gray-100 text-gray-500 text-xs px-1.5 py-0.5 rounded border">
+              <kbd className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-sans text-zinc-400">
                 ⌘K
               </kbd>
             </div>
 
             {partOfSpeech.length > 0 && !alreadyExists && (
-              <p className="mt-2 text-sm italic text-gray-500">
+              <p className="-mt-2 text-sm italic text-zinc-500">
                 {partOfSpeech.join(", ")}
               </p>
             )}
 
             {!suggestionExists && (
-              <p className="mt-2 text-sm text-gray-500">
-                Please check the spelling or try a different word.
+              <p className="text-sm text-zinc-500">
+                We couldn't recognise that word. Check the spelling or try
+                another one.
               </p>
             )}
 
             {spelling && (
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="text-sm text-zinc-500">
                 Did you mean{" "}
                 <button
                   type="button"
                   onClick={handleExchange}
-                  className="bg-slate-200 rounded-sm transition duration-150 hover:bg-slate-300 px-2 py-0.5 text-gray-700 font-medium cursor-pointer"
+                  className="rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-zinc-900 dark:text-white hover:bg-zinc-200 dark:hover:bg-zinc-700 cursor-pointer"
                 >
                   {spelling}
-                </button>{" "}
+                </button>
                 ?{" "}
-                <span className="text-xs text-gray-400">
-                  press <kbd className="px-1 rounded border">Tab</kbd> to use it
+                <span className="text-xs font-sans text-zinc-400">
+                  <kbd className="px-1 rounded border border-zinc-200 dark:border-zinc-700">
+                    Tab
+                  </kbd>{" "}
+                  to use it
                 </span>
               </p>
             )}
 
-            {derivations.length > 0 && (
-              <section>
-                <div className="mt-5">
-                  <label className="block font-medium text-sm text-gray-700 dark:text-gray-400">
-                    Word Forms:{" "}
-                    <span className="ml-2">
-                      {derivations.slice(0, 5).map((d) => (
-                        <span
-                          key={d}
-                          className="mr-1 bg-slate-200 rounded-sm px-2 py-0.5 text-gray-700 font-medium"
-                        >
-                          {d}
-                        </span>
-                      ))}
+            {derivations.length > 0 && !alreadyExists && (
+              <div>
+                <p className={sectionLabel}>Word forms</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {derivations.slice(0, 6).map((d) => (
+                    <span
+                      key={d}
+                      className="rounded-md bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-sm"
+                    >
+                      {d}
                     </span>
-                  </label>
+                  ))}
                 </div>
-              </section>
-            )}
-
-            {meaning.length > 0 && (
-              <section>
-                <div className="mt-5 flex items-center justify-between">
-                  <label className="block font-medium text-sm text-gray-700 dark:text-gray-400">
-                    Definition (generated by AI)
-                  </label>
-                  <Button
-                    type="button"
-                    className="bg-opacity-0 rounded-md cursor-pointer hover:bg-white transition duration-350 text-gray-500 hover:text-gray-700"
-                    onClick={() => handleRegenerateMeaning("Meaning")}
-                  >
-                    <RefreshCcwIcon
-                      size={18}
-                      className={meaningLoading ? "animate-spin" : ""}
-                    />
-                  </Button>
-                </div>
-                <div className="border-dashed border-2 rounded-md px-3 py-2 bg-white dark:bg-black text-sm flex-1">
-                  <span>{meaning}</span>
-                </div>
-              </section>
-            )}
-            {meaningLoading && (
-              <div className="flex items-center mt-5 text-gray-500">
-                <LoaderPinwheel className="animate-spin mr-2" color="#6a7282" />
-                <p>Generating definition...</p>
               </div>
             )}
+          </div>
 
-            {examples.length > 0 && (
-              <section>
-                <div className="flex items-center justify-between mt-5">
-                  <label className="block font-medium text-sm text-gray-700 dark:text-gray-400">
-                    Example Sentences (generated by AI)
-                  </label>
-                  <Button
-                    type="button"
-                    className="bg-opacity-0 rounded-md cursor-pointer hover:bg-white transition duration-350 text-gray-500 hover:text-gray-700"
-                    onClick={() => handleRegenerateMeaning("Example")}
-                  >
-                    <RefreshCcwIcon
-                      size={18}
-                      className={examplesLoading ? "animate-spin" : ""}
-                    />
-                  </Button>
-                </div>
-
-                <div className="space-y-2">
-                  {examples.map((example, index) => {
-                    const regex = new RegExp(`\\b${word}\\w*`, "gi");
-                    const parts = example.split(regex);
-                    const matches = example.match(regex) || [];
-
-                    return (
-                      <div
-                        key={index}
-                        className="border-dashed border-2 rounded-md px-3 py-2 bg-white dark:bg-black text-sm flex-1"
-                      >
-                        {parts.map((part, partIndex) => (
-                          <span key={partIndex}>
-                            {part}
-                            {matches[partIndex] && (
-                              <strong>{matches[partIndex]}</strong>
-                            )}
-                          </span>
-                        ))}
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-            {examplesLoading && (
-              <div className="flex items-center mt-5 text-gray-500">
-                <LoaderPinwheel className="animate-spin mr-2" color="#6a7282" />
-                <p>Generating example sentences...</p>
-              </div>
-            )}
-
-            {trigger.length > 0 && (
-              <section>
-                <div className="mt-5 flex items-center justify-between">
-                  <label className="block font-medium text-sm text-gray-700 dark:text-gray-400">
-                    Trigger (generated by AI)
-                  </label>
-                  <Button
-                    type="button"
-                    className="bg-opacity-0 rounded-md cursor-pointer hover:bg-white transition duration-350 text-gray-500 hover:text-gray-700"
-                    onClick={() => handleRegenerateMeaning("Trigger")}
-                  >
-                    <RefreshCcwIcon
-                      size={18}
-                      className={meaningLoading ? "animate-spin" : ""}
-                    />
-                  </Button>
-                </div>
-                <div className="border-dashed border-2 rounded-md px-3 py-2 bg-white dark:bg-black text-sm flex-1">
-                  <span>{trigger}</span>
-                </div>
-              </section>
-            )}
-            {triggerLoading && (
-              <div className="flex items-center mt-5 text-gray-500">
-                <LoaderPinwheel className="animate-spin mr-2" color="#6a7282" />
-                <p>Generating trigger...</p>
-              </div>
-            )}
-
-            <Button type="submit" className="mt-5 w-full cursor-pointer">
-              Add Word
+          <div className="shrink-0 p-4 border-t border-zinc-200 dark:border-zinc-800 flex flex-col gap-3">
+            <Button
+              type="submit"
+              disabled={isSubmitting || alreadyExists}
+              className="w-full h-10 cursor-pointer text-base"
+            >
+              {isSubmitting
+                ? "Adding..."
+                : alreadyExists
+                  ? "Already in Lexit"
+                  : canSubmit
+                    ? "Add word"
+                    : typedWord
+                      ? "Waiting for the details..."
+                      : "Add word"}
             </Button>
-          </form>
-        </div>
-        {!isSubmitting && existingWord && (
-          <div className="flex flex-col mt-5 justify-center items-center w-full max-w-3xl mx-auto">
-            <div className="flex items-center gap-3 mb-3 text-sm text-gray-600 dark:text-gray-400">
-              <span>
-                {ownsExisting
-                  ? "You've already added this word."
-                  : "Someone already added this word."}
-              </span>
-              {existingInVault ? (
-                <span className="flex items-center gap-1 text-green-600">
-                  <BookmarkCheck size={16} /> In your vault
+            {!typedWord && <QuickAddBookmarklet />}
+          </div>
+        </form>
+
+        {/* Preview */}
+        <section
+          className={`${panel} min-h-[320px] overflow-y-auto p-6 sm:p-10`}
+        >
+          {!isSubmitting && existingWord ? (
+            <div className="flex flex-col gap-6">
+              <div className="flex flex-wrap items-center gap-3 rounded-lg bg-zinc-50 dark:bg-zinc-900 px-4 py-3 text-sm">
+                <span className="text-zinc-600 dark:text-zinc-400">
+                  {ownsExisting
+                    ? "You've already added this word."
+                    : "Someone already added this word."}
                 </span>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleSaveToVault}
-                  disabled={savingToVault}
-                  className="cursor-pointer"
-                >
-                  <BookmarkPlus size={16} />
-                  Add to my vault
-                </Button>
+                {existingInVault ? (
+                  <span className="flex items-center gap-1 text-green-600">
+                    <BookmarkCheck size={16} /> In your vault
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSaveToVault}
+                    disabled={savingToVault}
+                    className="cursor-pointer"
+                  >
+                    <BookmarkPlus size={16} />
+                    Add to my vault
+                  </Button>
+                )}
+              </div>
+              <WordDetail
+                word={existingWord}
+                currentUserId={user?.id}
+                saved={savedIds.has(existingWord._id)}
+              />
+            </div>
+          ) : typedWord && (hasPreview || waitingForAI) ? (
+            <div className="flex flex-col gap-7">
+              <div>
+                <h2 className="text-4xl sm:text-5xl tracking-tight break-words">
+                  {typedWord.charAt(0).toUpperCase() + typedWord.slice(1)}
+                </h2>
+                {waitingForAI && (
+                  <p className="mt-2 text-sm font-sans text-zinc-400">
+                    Generating details when you stop typing...
+                  </p>
+                )}
+              </div>
+
+              <PreviewSection
+                title="Meaning"
+                loading={meaningLoading}
+                pending={waitingForAI}
+                onRegenerate={() => handleRegenerateMeaning("Meaning")}
+              >
+                {meaning && <p className="text-2xl leading-snug">{meaning}</p>}
+              </PreviewSection>
+
+              <PreviewSection
+                title="In a sentence"
+                loading={examplesLoading}
+                pending={waitingForAI}
+                onRegenerate={() => handleRegenerateMeaning("Example")}
+              >
+                {examples.length > 0 && (
+                  <ul className="flex flex-col gap-3">
+                    {examples.map((ex) => (
+                      <li
+                        key={ex}
+                        className="text-lg leading-relaxed text-zinc-600 dark:text-zinc-400 border-l-2 border-zinc-200 dark:border-zinc-800 pl-4"
+                      >
+                        <Highlighted text={ex} word={typedWord} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PreviewSection>
+
+              <PreviewSection
+                title="Memory trigger"
+                loading={triggerLoading}
+                pending={waitingForAI}
+                onRegenerate={() => handleRegenerateMeaning("Trigger")}
+              >
+                {trigger && (
+                  <p className="text-lg italic text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-900 rounded-lg px-4 py-3">
+                    {trigger}
+                  </p>
+                )}
+              </PreviewSection>
+            </div>
+          ) : (
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-center text-zinc-500">
+              <p className="text-2xl text-zinc-800 dark:text-zinc-200">
+                {!typedWord
+                  ? "Your word will appear here"
+                  : spelling || !suggestionExists
+                    ? "Check the spelling on the left"
+                    : "Checking the word..."}
+              </p>
+              {!typedWord && (
+                <p className="max-w-sm">
+                  Type a word on the left. Lexit writes a simple meaning,
+                  example sentences and a memory trigger for it.
+                </p>
               )}
             </div>
-            <WordCard
-              word={existingWord.word}
-              meaning={existingWord.meaning}
-              trigger={existingWord.trigger}
-              examples={existingWord.examples || []}
-              derivations={existingWord.derivation || []}
-              currentUserId={user?.id}
-              ownerId={existingWord.owner}
-              partOfSpeech={existingWord.partOfSpeech}
+          )}
+        </section>
+      </div>
+    </PageShell>
+  );
+}
+
+const sectionLabel =
+  "text-[11px] font-sans font-medium uppercase tracking-wider text-zinc-400 mb-2";
+
+function PreviewSection({
+  title,
+  loading,
+  onRegenerate,
+  pending,
+  children,
+}: {
+  title: string;
+  loading: boolean;
+  onRegenerate?: () => void;
+  /** Generation hasn't started yet (still debouncing / spell-checking). */
+  pending?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <div className="flex items-center justify-between mb-2">
+        <p className={`${sectionLabel} mb-0`}>
+          {title}
+          <span className="ml-2 normal-case tracking-normal">
+            · AI generated
+          </span>
+        </p>
+        {onRegenerate && (
+          <button
+            type="button"
+            onClick={onRegenerate}
+            disabled={loading || pending}
+            title="Regenerate"
+            aria-label={`Regenerate ${title.toLowerCase()}`}
+            className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 dark:hover:text-white dark:hover:bg-zinc-800 cursor-pointer"
+          >
+            <RefreshCcwIcon
+              size={15}
+              className={loading ? "animate-spin" : ""}
             />
-          </div>
+          </button>
         )}
-        {!word.trim() && <QuickAddBookmarklet />}
-      </main>
-    </SmoothFadeLayout>
+      </div>
+      {children ? (
+        children
+      ) : loading || pending ? (
+        <div className="flex items-center gap-2 text-zinc-400">
+          <LoaderPinwheel size={16} className="animate-spin" />
+          Generating...
+        </div>
+      ) : (
+        <p className="text-zinc-400">
+          Couldn't generate this — try the regenerate button.
+        </p>
+      )}
+    </section>
   );
 }

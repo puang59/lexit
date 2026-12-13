@@ -22,7 +22,7 @@ export default function SmoothFadeLayout({ children, className = '' }: { childre
         variants={variants}
         transition={transition}
         style={{
-          minHeight: '100vh',
+          height: '100%',
           willChange: 'opacity, transform',
         }}
         className={`relative ${className}`}

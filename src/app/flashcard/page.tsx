@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  SignedIn,
-  SignedOut,
-  SignInButton,
-  SignUpButton,
-  UserButton,
-  useUser,
-} from "@clerk/nextjs";
+import { SignInButton, useUser } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 import { Flame } from "lucide-react";
 import Link from "next/link";
@@ -15,9 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import StudyCard, { type CardMode } from "@/components/flashcard/StudyCard";
-import HelpDialog from "@/components/HelpDialog";
-import NavBar from "@/components/NavBar";
-import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
+import PageShell, { panel } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { hashString } from "@/lib/answer";
 import {
@@ -241,39 +232,31 @@ export default function Flashcard() {
       GOAL_OPTIONS[(GOAL_OPTIONS.indexOf(goal) + 1) % GOAL_OPTIONS.length],
     );
 
-  const pill = (active: boolean) =>
-    `px-3 py-1 rounded-sm cursor-pointer transition-colors ${
+  const segment = (active: boolean) =>
+    `px-2.5 py-1 rounded-md text-sm font-sans cursor-pointer transition-colors ${
       active
-        ? "bg-black text-white dark:bg-white dark:text-black"
-        : "text-zinc-600 dark:text-zinc-400"
+        ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-700 dark:text-white"
+        : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
     }`;
+  const segmentGroup = "flex rounded-lg bg-zinc-100 dark:bg-zinc-900 p-0.5";
+
+  const message = (children: React.ReactNode) => (
+    <div
+      className={`${panel} h-full flex flex-col items-center justify-center gap-3 text-center p-6`}
+    >
+      {children}
+    </div>
+  );
 
   return (
-    <SmoothFadeLayout>
-      <main className="flex flex-col items-center justify-center text-black h-screen overflow-hidden dark:text-gray-200">
-        <header className="flex justify-end items-center p-2 sm:p-4 gap-2 sm:gap-4 h-16 w-full max-w-4xl mx-auto">
-          <NavBar />
-          <SignedOut>
-            <SignInButton>
-              <Button variant="outline">Sign In</Button>
-            </SignInButton>
-            <SignUpButton>
-              <Button>Sign Up</Button>
-            </SignUpButton>
-          </SignedOut>
-          <SignedIn>
-            <UserButton />
-          </SignedIn>
-        </header>
-
-        <div className="flex flex-col flex-1 items-center justify-center w-full max-w-lg mx-auto px-4 mt-4 sm:mt-0 pb-16 overflow-y-auto">
-          {/* Deck, mode and progress */}
-          <div className="flex flex-col items-center gap-3 mb-6 w-full">
-            {isCustom && (
-              <div className="flex items-center gap-3 text-sm border border-zinc-300 dark:border-zinc-700 rounded-sm px-3 py-1.5">
-                <span>
-                  Reviewing your vault selection · {queue.length} left
-                </span>
+    <PageShell>
+      <div className="h-full flex flex-col gap-3">
+        {/* Toolbar: deck, mode and progress */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isCustom ? (
+              <div className="flex items-center gap-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 px-3 py-1 text-sm font-sans">
+                Vault selection · {queue.length} left
                 <button
                   type="button"
                   onClick={exitCustom}
@@ -282,121 +265,135 @@ export default function Flashcard() {
                   Exit
                 </button>
               </div>
-            )}
-            <div className="flex flex-wrap justify-center gap-2 text-sm">
-              {userId && (
-                <div className="flex rounded-sm border border-zinc-300 dark:border-zinc-700 p-0.5">
+            ) : (
+              userId && (
+                <div className={segmentGroup}>
                   {(["vault", "all"] as Scope[]).map((s) => (
                     <button
                       key={s}
                       type="button"
                       onClick={() => switchScope(s)}
-                      className={pill(scope === s && !isCustom)}
+                      className={segment(scope === s)}
                     >
                       {s === "vault" ? "My vault" : "All words"}
                     </button>
                   ))}
                 </div>
-              )}
-              <div className="flex rounded-sm border border-zinc-300 dark:border-zinc-700 p-0.5">
-                {MODES.map(({ mode, label, hint }) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    title={hint}
-                    onClick={() => setStudyMode(mode)}
-                    className={pill(studyMode === mode)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {userId ? (
-              <div className="flex items-center gap-4 text-sm text-zinc-600 dark:text-zinc-400">
-                <button
-                  type="button"
-                  onClick={cycleGoal}
-                  title="Click to change your daily goal"
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <span className="w-20 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
-                    <span
-                      className="block h-full bg-black dark:bg-white transition-all"
-                      style={{ width: `${goalPct}%` }}
-                    />
-                  </span>
-                  {todayCount}/{goal} today
-                </button>
-                <span className="flex items-center gap-1">
-                  <Flame
-                    size={14}
-                    className={
-                      (stats?.streak ?? 0) > 0 ? "text-orange-500" : ""
-                    }
-                  />
-                  {stats?.streak ?? 0}-day streak
-                </span>
-                <span>{dueCount} due</span>
-              </div>
-            ) : (
-              <p className="text-sm text-zinc-500 text-center">
-                Practicing random words.{" "}
-                <SignInButton>
-                  <button type="button" className="underline cursor-pointer">
-                    Sign in
-                  </button>
-                </SignInButton>{" "}
-                to track progress and get spaced reviews.
-              </p>
+              )
             )}
+            <div className={segmentGroup}>
+              {MODES.map(({ mode, label, hint }) => (
+                <button
+                  key={mode}
+                  type="button"
+                  title={hint}
+                  onClick={() => setStudyMode(mode)}
+                  className={segment(studyMode === mode)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {!deck ? (
-            <div className="text-lg">Loading words...</div>
-          ) : deck.length === 0 ? (
-            <div className="text-center flex flex-col items-center gap-3">
-              <p className="text-lg text-gray-500">
-                {effectiveScope === "vault"
-                  ? "Your vault is empty."
-                  : "No words yet."}
-              </p>
-              <div className="flex gap-2">
-                <Link href="/add-word">
-                  <Button variant="outline">Add a word</Button>
-                </Link>
-                {effectiveScope === "vault" && (
-                  <Button onClick={() => switchScope("all")}>
-                    Study all words
-                  </Button>
-                )}
-              </div>
+          {userId ? (
+            <div className="flex items-center gap-4 text-sm font-sans text-zinc-500">
+              <button
+                type="button"
+                onClick={cycleGoal}
+                title="Daily goal — click to change"
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <span className="w-16 h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                  <span
+                    className="block h-full bg-zinc-900 dark:bg-white transition-all"
+                    style={{ width: `${goalPct}%` }}
+                  />
+                </span>
+                {todayCount}/{goal}
+              </button>
+              <span
+                className="flex items-center gap-1"
+                title="Days in a row with at least one review"
+              >
+                <Flame
+                  size={14}
+                  className={(stats?.streak ?? 0) > 0 ? "text-orange-500" : ""}
+                />
+                {stats?.streak ?? 0}
+              </span>
+              <span>{dueCount} due</span>
             </div>
+          ) : (
+            <p className="text-sm font-sans text-zinc-500">
+              Practicing random words ·{" "}
+              <SignInButton>
+                <button type="button" className="underline cursor-pointer">
+                  sign in
+                </button>
+              </SignInButton>{" "}
+              to track progress
+            </p>
+          )}
+        </div>
+
+        <div className="flex-1 min-h-0">
+          {!deck ? (
+            message(<p className="text-zinc-500">Loading words...</p>)
+          ) : deck.length === 0 ? (
+            message(
+              <>
+                <p className="text-2xl">
+                  {effectiveScope === "vault"
+                    ? "Your vault is empty"
+                    : "No words yet"}
+                </p>
+                <div className="flex gap-2">
+                  <Link href="/add-word">
+                    <Button variant="outline">Add a word</Button>
+                  </Link>
+                  {effectiveScope === "vault" && (
+                    <Button onClick={() => switchScope("all")}>
+                      Study all words
+                    </Button>
+                  )}
+                </div>
+              </>,
+            )
           ) : !wordData ? (
             queue.length > 0 ? (
-              <div className="text-lg">Loading...</div>
+              message(<p className="text-zinc-500">Loading...</p>)
             ) : isCustom ? (
-              <div className="text-center flex flex-col items-center gap-3">
-                <p className="text-2xl font-semibold">Selection reviewed 🎉</p>
-                <div className="flex gap-2">
-                  <Link href="/vault">
-                    <Button variant="outline">Back to vault</Button>
-                  </Link>
-                  <Button onClick={exitCustom}>Continue daily reviews</Button>
-                </div>
-              </div>
+              message(
+                <>
+                  <p className="text-3xl">Selection reviewed 🎉</p>
+                  <div className="flex gap-2">
+                    <Link href="/vault">
+                      <Button variant="outline">Back to vault</Button>
+                    </Link>
+                    <Button onClick={exitCustom}>Continue daily reviews</Button>
+                  </div>
+                </>,
+              )
             ) : (
-              <div className="text-center flex flex-col items-center gap-2">
-                <p className="text-2xl font-semibold">
-                  You're done for today 🎉
-                </p>
-                <p className="text-zinc-500">
-                  {comingSoon > 0
-                    ? `${comingSoon} word${comingSoon > 1 ? "s" : ""} will come back for another try within the hour.`
-                    : "Come back tomorrow for your next reviews."}
-                </p>
-              </div>
+              message(
+                <>
+                  <p className="text-3xl">You're done for today 🎉</p>
+                  <p className="text-zinc-500">
+                    {comingSoon > 0
+                      ? `${comingSoon} word${comingSoon > 1 ? "s" : ""} will come back for another try within the hour.`
+                      : "Come back tomorrow for your next reviews."}
+                  </p>
+                  {effectiveScope === "vault" && (
+                    <Button
+                      variant="outline"
+                      onClick={() => switchScope("all")}
+                    >
+                      Keep going with all words
+                    </Button>
+                  )}
+                </>,
+              )
             )
           ) : (
             <StudyCard
@@ -411,8 +408,7 @@ export default function Flashcard() {
             />
           )}
         </div>
-        <HelpDialog />
-      </main>
-    </SmoothFadeLayout>
+      </div>
+    </PageShell>
   );
 }

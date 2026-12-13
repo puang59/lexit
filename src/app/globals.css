@@ -48,7 +48,7 @@ body {
   background: "ffffff";
   font-family: var(--font-instrument-serif), serif;
   overflow: hidden;
-  height: 100vh;
+  height: 100dvh;
 }
 
 :root {

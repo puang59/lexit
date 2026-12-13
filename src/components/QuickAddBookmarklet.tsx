@@ -17,7 +17,7 @@ export default function QuickAddBookmarklet() {
   }, []);
 
   return (
-    <p className="mt-8 mb-16 text-xs text-gray-500 text-center px-6">
+    <p className="text-xs font-sans text-zinc-500 text-center">
       Tip: drag{" "}
       <a
         ref={linkRef}

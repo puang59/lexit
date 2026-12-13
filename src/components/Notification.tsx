@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 
 export default function Notification() {
   const [isVisible, setIsVisible] = useState(false);
-  const notification = "🎉 New: spaced-repetition flashcards, story mode & save any word to your vault!";
+  const notification =
+    "🎉 New: spaced-repetition flashcards, story mode & save any word to your vault!";
 
   useEffect(() => {
     const notificationClosed = localStorage.getItem("notificationClosed");
@@ -16,19 +17,6 @@ export default function Notification() {
     }
   }, []);
 
-  useEffect(() => {
-    // Add/remove padding to body based on visibility
-    if (isVisible) {
-      document.body.style.paddingTop = "32px"; // Height of notification banner
-    } else {
-      document.body.style.paddingTop = "0px";
-    }
-
-    return () => {
-      document.body.style.paddingTop = "0px";
-    };
-  }, [isVisible]);
-
   const handleClose = () => {
     localStorage.setItem("notificationClosed", "true");
     setIsVisible(false);
@@ -37,11 +25,15 @@ export default function Notification() {
   if (!isVisible) return null;
 
   return (
-    <div className="fixed top-0 left-0 right-0 bg-gray-300 text-white px-4 py-1 text-center z-50">
-      <p className="text-sm text-black italic">{notification}</p>
+    <div className="relative shrink-0 bg-zinc-100 dark:bg-zinc-900 px-10 py-1 text-center">
+      <p className="text-sm text-zinc-700 dark:text-zinc-300 italic">
+        {notification}
+      </p>
       <button
+        type="button"
         onClick={handleClose}
-        className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-200"
+        aria-label="Dismiss"
+        className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
       >
         ✕
       </button>

@@ -1,7 +1,14 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import Toggle from "./Toggle";
-import { Button } from "./ui/button";
+
+const LINKS = [
+  { href: "/", label: "Home", key: "h" },
+  { href: "/flashcard", label: "Flashcards", key: "f" },
+  { href: "/vault", label: "Vault", key: "v" },
+  { href: "/story", label: "Story", key: "s" },
+  { href: "/contributors", label: "Contributors", key: "c" },
+];
 
 export default function NavBar() {
   const router = useRouter();
@@ -19,18 +26,8 @@ export default function NavBar() {
       ) {
         return;
       }
-
-      if (e.key === "h") {
-        router.push("/");
-      } else if (e.key === "v") {
-        router.push("/vault");
-      } else if (e.key === "c") {
-        router.push("/contributors");
-      } else if (e.key === "f") {
-        router.push("/flashcard");
-      } else if (e.key === "s") {
-        router.push("/story");
-      }
+      const link = LINKS.find((l) => l.key === e.key);
+      if (link) router.push(link.href);
     };
 
     window.addEventListener("keydown", handleKeyPress);
@@ -38,83 +35,28 @@ export default function NavBar() {
   }, [router]);
 
   return (
-    <nav className="w-full flex items-center justify-between dark:text-gray-200">
-      <div className="flex items-center overflow-x-auto no-scrollbar whitespace-nowrap gap-1 pr-2">
-        <Button
-          variant="ghost"
-          className={
-            pathname === "/"
-              ? "underline font-bold text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-              : "text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-          }
-          onClick={() => router.push("/")}
-        >
-          {" "}
-          Home{" "}
-          {pathname !== "/" && (
-            <span className="hidden sm:inline pl-1">[h]</span>
-          )}
-        </Button>
-        <Button
-          variant="ghost"
-          className={
-            pathname === "/flashcard"
-              ? "underline font-bold text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-              : "text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-          }
-          onClick={() => router.push("/flashcard")}
-        >
-          {" "}
-          Flashcard{" "}
-          {pathname !== "/flashcard" && (
-            <span className="hidden sm:inline pl-1">[f]</span>
-          )}
-        </Button>
-        <Button
-          variant="ghost"
-          className={
-            pathname === "/vault"
-              ? "underline font-bold text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-              : "text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-          }
-          onClick={() => router.push("/vault")}
-        >
-          {" "}
-          Vault{" "}
-          {pathname !== "/vault" && (
-            <span className="hidden sm:inline pl-1">[v]</span>
-          )}
-        </Button>
-        <Button
-          variant="ghost"
-          className={
-            pathname === "/story"
-              ? "underline font-bold text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-              : "text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-          }
-          onClick={() => router.push("/story")}
-        >
-          {" "}
-          Story{" "}
-          {pathname !== "/story" && (
-            <span className="hidden sm:inline pl-1">[s]</span>
-          )}
-        </Button>
-        <Button
-          variant="ghost"
-          className={
-            pathname === "/contributors"
-              ? "underline font-bold text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-              : "text-md hover:bg-white cursor-pointer px-2 sm:px-4"
-          }
-          onClick={() => router.push("/contributors")}
-        >
-          {" "}
-          Contributors{" "}
-          {pathname !== "/contributors" && (
-            <span className="hidden sm:inline pl-1">[c]</span>
-          )}
-        </Button>
+    <nav className="flex-1 min-w-0 flex items-center justify-between gap-2">
+      <div className="flex items-center overflow-x-auto no-scrollbar whitespace-nowrap gap-0.5">
+        {LINKS.map(({ href, label, key }) => {
+          const active = pathname === href;
+          return (
+            <button
+              key={href}
+              type="button"
+              onClick={() => router.push(href)}
+              className={`group flex items-baseline gap-1 rounded-md px-2.5 py-1 text-[17px] cursor-pointer transition-colors ${
+                active
+                  ? "bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-white"
+                  : "text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+              }`}
+            >
+              {label}
+              <kbd className="hidden sm:inline text-[11px] font-sans text-zinc-400 group-hover:text-zinc-500">
+                {key}
+              </kbd>
+            </button>
+          );
+        })}
       </div>
       <div className="flex-shrink-0">
         <Toggle />

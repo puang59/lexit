@@ -1,29 +1,24 @@
 "use client";
 
-import {
-  SignedIn,
-  SignedOut,
-  SignInButton,
-  SignUpButton,
-  UserButton,
-  useUser,
-} from "@clerk/nextjs";
+import { SignInButton, useUser } from "@clerk/nextjs";
+import { cx } from "class-variance-authority";
 import { useQuery } from "convex/react";
+import { Play } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import AlphabetFilter from "@/components/AlphabetFilter";
-import Loader from "@/components/Loader";
-import NavBar from "@/components/NavBar";
-import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
+import PageShell, { panel } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import WordCard from "@/components/WordCard";
+import WordBrowser, { LetterBar } from "@/components/WordBrowser";
+import WordDetail from "@/components/WordDetail";
 import { CUSTOM_DECK_KEY, type DeckWord } from "@/lib/study";
 import { api } from "../../../convex/_generated/api";
 import {
   formatDue,
   isDue,
   isStruggling,
+  type WordStatus,
   wordStatus,
 } from "../../../convex/srs";
 
@@ -40,12 +35,16 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 const SORTS: { id: Sort; label: string }[] = [
-  { id: "recent", label: "Recently added" },
+  { id: "recent", label: "Recent" },
   { id: "alpha", label: "A–Z" },
   { id: "due", label: "Due soonest" },
 ];
 
-const PAGE_SIZE = 20;
+const STATUS_DOT: Record<WordStatus, string> = {
+  new: "bg-sky-500",
+  learning: "bg-amber-500",
+  mastered: "bg-green-500",
+};
 
 function matchesFilter(w: DeckWord, filter: Filter, now: number) {
   switch (filter) {
@@ -63,14 +62,12 @@ function matchesFilter(w: DeckWord, filter: Filter, now: number) {
 export default function Vault() {
   const { user, isLoaded } = useUser();
   const router = useRouter();
-  const wordListRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState("");
   const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("recent");
-  const [visible, setVisible] = useState(PAGE_SIZE);
   const [now] = useState(() => Date.now());
 
   const deck = useQuery(
@@ -79,26 +76,31 @@ export default function Vault() {
   ) as DeckWord[] | undefined;
 
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = {
-      all: 0,
-      due: 0,
-      new: 0,
-      learning: 0,
-      mastered: 0,
-      struggling: 0,
-    };
+    const c = Object.fromEntries(FILTERS.map((f) => [f.id, 0])) as Record<
+      Filter,
+      number
+    >;
     for (const w of deck ?? []) {
       for (const f of FILTERS) if (matchesFilter(w, f.id, now)) c[f.id]++;
     }
     return c;
   }, [deck, now]);
 
+  const byStatus = useMemo(
+    () => (deck ?? []).filter((w) => matchesFilter(w, filter, now)),
+    [deck, filter, now],
+  );
+
+  const availableLetters = useMemo(
+    () => new Set(byStatus.map((w) => w.word.charAt(0).toUpperCase())),
+    [byStatus],
+  );
+
   const filtered = useMemo(() => {
-    if (!deck) return [];
+    if (!deck) return undefined;
     const q = query.trim().toLowerCase();
-    const list = deck.filter(
+    const list = byStatus.filter(
       (w) =>
-        matchesFilter(w, filter, now) &&
         (!q || w.word.toLowerCase().includes(q)) &&
         (!selectedLetter || w.word.charAt(0).toUpperCase() === selectedLetter),
     );
@@ -110,30 +112,12 @@ export default function Vault() {
           (b.review?.dueAt ?? Number.POSITIVE_INFINITY),
       );
     return list;
-  }, [deck, query, selectedLetter, filter, sort, now]);
+  }, [deck, byStatus, query, selectedLetter, sort]);
 
-  // Words available for the letter filter respect the other filters.
-  const letterSource = useMemo(
-    () => (deck ?? []).filter((w) => matchesFilter(w, filter, now)),
-    [deck, filter, now],
-  );
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset paging when filters change
-  useEffect(() => {
-    setVisible(PAGE_SIZE);
-    wordListRef.current?.scrollTo({ top: 0 });
-  }, [query, selectedLetter, filter, sort]);
-
-  const handleScroll = () => {
-    const el = wordListRef.current;
-    if (!el || visible >= filtered.length) return;
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) {
-      setVisible((v) => v + PAGE_SIZE);
-    }
-  };
+  const isFiltered = filter !== "all" || !!query.trim() || !!selectedLetter;
 
   const reviewThese = () => {
-    if (filtered.length === 0) return;
+    if (!filtered?.length) return;
     sessionStorage.setItem(
       CUSTOM_DECK_KEY,
       JSON.stringify(filtered.map((w) => w._id)),
@@ -148,203 +132,156 @@ export default function Vault() {
         searchInputRef.current?.focus();
         return;
       }
-
       if (event.key === "Escape") {
-        if (
-          event.target instanceof HTMLInputElement ||
-          event.target instanceof HTMLTextAreaElement
-        ) {
+        if (event.target instanceof HTMLInputElement) {
           event.target.blur();
           return;
         }
         setQuery("");
         return;
       }
-
       if (
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLTextAreaElement
-      ) {
+      )
         return;
-      }
-
       if (event.key === "/") {
         event.preventDefault();
         searchInputRef.current?.focus();
       }
     };
-
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const isFiltered = filter !== "all" || !!query.trim() || !!selectedLetter;
+  if (isLoaded && !user) {
+    return (
+      <PageShell>
+        <div
+          className={`${panel} h-full flex flex-col items-center justify-center gap-3 text-center p-6`}
+        >
+          <h1 className="text-3xl">Your vault</h1>
+          <p className="text-zinc-500 max-w-sm">
+            Sign in to keep your own collection of words and track how well you
+            know each one.
+          </p>
+          <SignInButton>
+            <Button>Sign In</Button>
+          </SignInButton>
+        </div>
+      </PageShell>
+    );
+  }
 
   return (
-    <SmoothFadeLayout>
-      <main className="flex flex-col items-center justify-center text-black h-screen overflow-hidden">
-        <header className="flex justify-end items-center p-4 gap-4 h-16 w-full max-w-3xl mx-auto">
-          <NavBar />
-
-          <SignedOut>
-            <SignInButton>
-              <Button variant="outline">Sign In</Button>
-            </SignInButton>
-            <SignUpButton>
-              <Button>Sign Up</Button>
-            </SignUpButton>
-          </SignedOut>
-          <SignedIn>
-            <UserButton />
-          </SignedIn>
-        </header>
-
-        <div className="flex flex-col justify-center items-center mt-5 w-full max-w-3xl mx-auto px-6 dark:text-gray-300">
-          <h1 className="text-2xl font-bold">Word Vault</h1>
-          {user && (
-            <p className="mt-2 text-gray-600 dark:text-gray-400">
-              Welcome, {user.firstName}! Here are your saved words.
-            </p>
-          )}
-
-          {isLoaded && !user ? (
-            <div className="mt-10 flex flex-col items-center gap-3 text-center">
-              <p className="text-gray-600 dark:text-gray-400">
-                Sign in to see your saved words and track your progress.
-              </p>
-              <SignInButton>
-                <Button>Sign In</Button>
-              </SignInButton>
-            </div>
-          ) : (
-            <>
-              {/* Search Input */}
-              <form
-                className="flex mb-3 mt-4 gap-2 w-full"
-                onSubmit={(e) => e.preventDefault()}
-              >
-                <div className="relative flex-1">
-                  <Input
-                    ref={searchInputRef}
-                    type="text"
-                    placeholder="search your words"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                  <kbd className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none bg-gray-100 text-gray-500 text-xs px-1.5 py-0.5 rounded border">
-                    ⌘K
-                  </kbd>
-                </div>
-                <Button type="submit" className="cursor-pointer">
-                  search
-                </Button>
-              </form>
-
-              {/* Status filters, sort, review */}
-              <div className="flex flex-wrap items-center justify-between gap-2 w-full mb-4 text-sm">
-                <div className="flex flex-wrap gap-1">
-                  {FILTERS.map(({ id, label }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setFilter(id)}
-                      className={`px-2.5 py-1 rounded-sm border cursor-pointer transition-colors ${
-                        filter === id
-                          ? "bg-black text-white border-black dark:bg-white dark:text-black dark:border-white"
-                          : "border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400"
-                      }`}
-                    >
-                      {label}{" "}
-                      <span className="opacity-60">
-                        {deck ? counts[id] : ""}
-                      </span>
-                    </button>
+    <PageShell>
+      <WordBrowser
+        items={filtered}
+        header={
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-xl">
+                Your vault{" "}
+                <span className="text-sm text-zinc-500">
+                  {deck ? deck.length : ""}
+                </span>
+              </h1>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as Sort)}
+                  aria-label="Sort words"
+                  className="h-7 bg-transparent border border-zinc-200 dark:border-zinc-800 rounded-md px-1.5 text-xs font-sans text-zinc-600 dark:text-zinc-400 cursor-pointer"
+                >
+                  {SORTS.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
                   ))}
-                </div>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value as Sort)}
-                    aria-label="Sort words"
-                    className="border border-zinc-300 dark:border-zinc-700 bg-transparent rounded-sm px-2 py-1 cursor-pointer"
-                  >
-                    {SORTS.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    size="sm"
-                    onClick={reviewThese}
-                    disabled={filtered.length === 0}
-                    className="cursor-pointer"
-                  >
-                    {isFiltered
-                      ? `Review these (${filtered.length})`
-                      : "Review all"}
-                  </Button>
-                </div>
+                </select>
+                <Button
+                  size="sm"
+                  onClick={reviewThese}
+                  disabled={!filtered?.length}
+                  className="cursor-pointer h-7"
+                  title="Study the words in this list"
+                >
+                  <Play size={12} />
+                  {isFiltered ? `Review ${filtered?.length ?? 0}` : "Review"}
+                </Button>
               </div>
-
-              {/* Words List */}
-              <div
-                ref={wordListRef}
-                onScroll={handleScroll}
-                className="w-full max-w-3xl mx-auto max-h-[50vh] overflow-y-auto"
-                data-word-list
-              >
-                {!deck ? (
-                  <Loader />
-                ) : filtered.length > 0 ? (
-                  <ul>
-                    {filtered.slice(0, visible).map((word) => (
-                      <WordCard
-                        key={word._id}
-                        word={word.word}
-                        meaning={word.meaning}
-                        trigger={word.trigger}
-                        examples={word.examples}
-                        derivations={word.derivation}
-                        currentUserId={user?.id}
-                        ownerId={word.owner}
-                        wordId={word._id}
-                        saved={word.owner !== user?.id}
-                        partOfSpeech={word.partOfSpeech}
-                        status={wordStatus(word.review)}
-                        struggling={isStruggling(word.review)}
-                        dueLabel={
-                          word.review ? formatDue(word.review, now) : undefined
-                        }
-                      />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-center text-gray-500 py-6">
-                    {deck.length === 0
-                      ? "Your vault is empty — add your first word!"
-                      : "No words match these filters."}
-                  </p>
-                )}
-              </div>
-
-              {/* Alphabet Filter */}
-              {letterSource.length > 0 && (
-                <div className="mt-2">
-                  <AlphabetFilter
-                    words={letterSource}
-                    selectedLetter={selectedLetter}
-                    onLetterSelect={setSelectedLetter}
-                  />
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Footer */}
-        <footer className="mt-auto mb-10 ml-auto mx-5"></footer>
-      </main>
-    </SmoothFadeLayout>
+            </div>
+            <div className="relative">
+              <Input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search your words"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="pr-10"
+              />
+              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-[11px] font-sans text-zinc-400">
+                ⌘K
+              </kbd>
+            </div>
+            <div className="flex gap-1 overflow-x-auto no-scrollbar">
+              {FILTERS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setFilter(id)}
+                  className={cx(
+                    "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-sans cursor-pointer transition-colors border",
+                    filter === id
+                      ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-black dark:border-white"
+                      : "border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900",
+                  )}
+                >
+                  {label}
+                  {deck && (
+                    <span className="ml-1 opacity-60">{counts[id]}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <LetterBar
+              selected={selectedLetter}
+              onSelect={setSelectedLetter}
+              available={availableLetters}
+            />
+          </>
+        }
+        renderMeta={(w) => (
+          <span
+            className={`shrink-0 size-2 rounded-full ${STATUS_DOT[wordStatus(w.review)]}`}
+            title={wordStatus(w.review)}
+          />
+        )}
+        empty={
+          deck?.length === 0 ? (
+            <span className="flex flex-col items-center gap-2">
+              Your vault is empty.
+              <Link href="/add-word" className="underline">
+                Add your first word
+              </Link>
+            </span>
+          ) : (
+            "No words match these filters."
+          )
+        }
+        renderDetail={(w, onBack) => (
+          <WordDetail
+            key={w._id}
+            word={w}
+            currentUserId={user?.id}
+            saved={w.owner !== user?.id}
+            status={wordStatus(w.review)}
+            struggling={isStruggling(w.review)}
+            dueLabel={w.review ? formatDue(w.review, now) : undefined}
+            onBack={onBack}
+          />
+        )}
+      />
+    </PageShell>
   );
 }

@@ -1,17 +1,17 @@
-import type { Metadata } from "next";
 import {
   ClerkProvider,
-  SignInButton,
-  SignUpButton,
   SignedIn,
   SignedOut,
+  SignInButton,
+  SignUpButton,
   UserButton,
 } from "@clerk/nextjs";
-import { Instrument_Serif } from "next/font/google";
-import { ConvexClientProvider } from "@/utility/ConvexClientProvider";
 import { Analytics } from "@vercel/analytics/next";
-import Notification from "@/components/Notification";
+import type { Metadata } from "next";
+import { Instrument_Serif } from "next/font/google";
 import AppToaster from "@/components/AppToaster";
+import Notification from "@/components/Notification";
+import { ConvexClientProvider } from "@/utility/ConvexClientProvider";
 import "./globals.css";
 import { KeyboardShortcutProvider } from "@/utility/KeyboardShortcutProvider";
 
@@ -70,14 +70,16 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en">
-        <body className={`${InstrumentSerif.variable} antialiased`}>
+        <body
+          className={`${InstrumentSerif.variable} antialiased flex flex-col bg-white dark:bg-black`}
+        >
           <KeyboardShortcutProvider>
             <ConvexClientProvider>
               <Notification />
               <AppToaster />
-              {children}
+              <div className="flex-1 min-h-0">{children}</div>
               <Analytics />
-              <footer className="fixed bottom-0 left-0 right-0 text-center py-3 text-xs text-gray-500 bg-white/80 dark:bg-black/80 backdrop-blur-sm">
+              <footer className="shrink-0 text-center py-2 text-xs text-gray-500">
                 <span className="mr-3">
                   This is Open Source •{" "}
                   <a
@@ -99,8 +101,12 @@ export default function RootLayout({
               </footer>
             </ConvexClientProvider>
           </KeyboardShortcutProvider>
-          <script src="https://shiplens.vontrix.dev/r.js" data-app="d56f891b-b79f-4c9d-b77e-15d268141576" async></script>
-          </body>
+          <script
+            src="https://shiplens.vontrix.dev/r.js"
+            data-app="d56f891b-b79f-4c9d-b77e-15d268141576"
+            async
+          ></script>
+        </body>
       </html>
     </ClerkProvider>
   );

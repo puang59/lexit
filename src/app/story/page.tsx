@@ -1,21 +1,12 @@
 "use client";
 
-import {
-  SignedIn,
-  SignedOut,
-  SignInButton,
-  SignUpButton,
-  UserButton,
-  useUser,
-} from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import { useQuery } from "convex/react";
 import { LoaderPinwheel } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import HelpDialog from "@/components/HelpDialog";
-import NavBar from "@/components/NavBar";
-import SmoothFadeLayout from "@/components/SmoothFadePageTransition";
+import PageShell, { panel } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
 import { type DeckWord, escapeRegExp } from "@/lib/study";
 import { api } from "../../../convex/_generated/api";
@@ -77,7 +68,7 @@ function StoryText({ story, words }: { story: string; words: DeckWord[] }) {
   };
 
   return (
-    <p className="text-lg leading-relaxed text-zinc-800 dark:text-zinc-200 whitespace-pre-line">
+    <p className="leading-relaxed text-zinc-800 dark:text-zinc-200 whitespace-pre-line">
       {parts.map((part, i) =>
         i % 2 === 1 ? (
           <mark
@@ -159,95 +150,107 @@ export default function StoryPage() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [generate, story]);
 
+  const btn =
+    "rounded-lg px-3 py-1.5 text-sm font-sans cursor-pointer transition-colors disabled:opacity-50";
+
   return (
-    <SmoothFadeLayout>
-      <main className="flex flex-col items-center justify-center text-black h-screen overflow-hidden dark:text-gray-200">
-        <header className="flex justify-end items-center p-2 sm:p-4 gap-2 sm:gap-4 h-16 w-full max-w-4xl mx-auto">
-          <NavBar />
-          <SignedOut>
-            <SignInButton>
-              <Button variant="outline">Sign In</Button>
-            </SignInButton>
-            <SignUpButton>
-              <Button>Sign Up</Button>
-            </SignUpButton>
-          </SignedOut>
-          <SignedIn>
-            <UserButton />
-          </SignedIn>
-        </header>
-
-        <div className="flex flex-col flex-1 w-full max-w-2xl mx-auto px-6 pt-6 pb-20 overflow-y-auto">
-          <h1 className="text-2xl font-bold">Story mode</h1>
-          <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-            Read {user ? "your words" : "Lexit words"} in context. Try to work
-            out each underlined word before checking its meaning.
-          </p>
-
-          {!deck ? (
-            <p className="mt-10 text-zinc-500">Loading words...</p>
-          ) : deck.length === 0 ? (
-            <div className="mt-10 flex flex-col items-start gap-3">
-              <p className="text-zinc-500">
-                Your vault is empty — add a few words first.
+    <PageShell>
+      <div className="h-full grid gap-4 md:grid-cols-[1fr_minmax(260px,340px)] auto-rows-[minmax(0,1fr)] overflow-y-auto md:overflow-hidden">
+        {/* Story */}
+        <section className={`${panel} flex flex-col min-h-[360px]`}>
+          <header className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
+            <div>
+              <h1 className="text-2xl leading-tight">Story mode</h1>
+              <p className="text-sm text-zinc-500">
+                Read {user ? "your words" : "Lexit words"} in context and guess
+                each underlined one before checking.
               </p>
-              <Link href="/add-word">
-                <Button>Add a word</Button>
-              </Link>
             </div>
-          ) : (
-            <>
-              <div className="mt-6 flex gap-2">
-                <Button
-                  onClick={generate}
-                  disabled={loading}
-                  className="cursor-pointer"
-                >
-                  {story ? "New story" : "Write me a story"}{" "}
-                  <span className="opacity-60">[n]</span>
-                </Button>
-                {story && (
-                  <Button
-                    variant="outline"
-                    onClick={() => setShowMeanings((s) => !s)}
-                    className="cursor-pointer"
-                  >
-                    {showMeanings ? "Hide meanings" : "Show meanings"}{" "}
-                    <span className="opacity-60">[m]</span>
-                  </Button>
-                )}
+            <button
+              type="button"
+              onClick={generate}
+              disabled={loading || !deck?.length}
+              className={`${btn} bg-zinc-900 text-white dark:bg-white dark:text-black`}
+            >
+              {story ? "New story" : "Write me a story"}
+              <kbd className="ml-1.5 text-[11px] opacity-60">n</kbd>
+            </button>
+          </header>
+          <div className="flex-1 min-h-0 overflow-y-auto p-6 sm:p-10">
+            {!deck ? (
+              <p className="text-zinc-500">Loading words...</p>
+            ) : deck.length === 0 ? (
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-zinc-500">
+                  Your vault is empty — add a few words first.
+                </p>
+                <Link href="/add-word">
+                  <Button>Add a word</Button>
+                </Link>
               </div>
+            ) : loading ? (
+              <div className="flex items-center text-zinc-500">
+                <LoaderPinwheel className="animate-spin mr-2" />
+                Writing a story with your words...
+              </div>
+            ) : story ? (
+              <div className="max-w-2xl text-xl">
+                <StoryText story={story} words={words} />
+              </div>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center gap-2 text-center text-zinc-500">
+                <p className="text-2xl text-zinc-800 dark:text-zinc-200">
+                  Learn words the way you'd meet them
+                </p>
+                <p className="max-w-sm">
+                  We'll pick up to {WORDS_PER_STORY} of{" "}
+                  {user ? "your weakest words" : "Lexit's words"} and weave them
+                  into a short story.
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
 
-              {loading && (
-                <div className="flex items-center mt-8 text-gray-500">
-                  <LoaderPinwheel className="animate-spin mr-2" />
-                  <p>Writing a story with your words...</p>
-                </div>
-              )}
-
-              {story && !loading && (
-                <div className="mt-8 border-2 border-dotted border-zinc-300 dark:border-zinc-700 rounded-lg p-5 sm:p-7">
-                  <StoryText story={story} words={words} />
-                </div>
-              )}
-
-              {story && !loading && showMeanings && (
-                <ul className="mt-6 flex flex-col gap-2">
-                  {words.map((w) => (
-                    <li key={w._id}>
-                      <span className="font-semibold">{w.word}</span>{" "}
-                      <span className="text-zinc-600 dark:text-zinc-400">
-                        — {w.meaning}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </div>
-        <HelpDialog />
-      </main>
-    </SmoothFadeLayout>
+        {/* Words in this story */}
+        <section className={`${panel} flex flex-col min-h-[240px]`}>
+          <header className="shrink-0 flex items-center justify-between gap-2 px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
+            <h2 className="text-lg">Words in this story</h2>
+            {story && !loading && (
+              <button
+                type="button"
+                onClick={() => setShowMeanings((s) => !s)}
+                className={`${btn} border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900`}
+              >
+                {showMeanings ? "Hide" : "Show"} meanings
+                <kbd className="ml-1.5 text-[11px] opacity-60">m</kbd>
+              </button>
+            )}
+          </header>
+          <div className="flex-1 min-h-0 overflow-y-auto p-5">
+            {story && !loading ? (
+              <ul className="flex flex-col gap-4">
+                {words.map((w) => (
+                  <li key={w._id}>
+                    <p className="text-lg leading-tight">{w.word}</p>
+                    <p
+                      className={`text-zinc-600 dark:text-zinc-400 transition-all ${
+                        showMeanings ? "" : "blur-[6px] select-none"
+                      }`}
+                    >
+                      {w.meaning}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-zinc-500">
+                The words used in your story will appear here.
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+    </PageShell>
   );
 }

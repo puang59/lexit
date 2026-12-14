@@ -1,18 +1,26 @@
-import { groq } from "@ai-sdk/groq";
-import { generateText } from "ai";
-import { rateLimit } from "@/utility/RatelimitSetup";
-import { MODEL } from "@/app/consts";
+import { cardModel } from "@/lib/ai";
+import { generateExamples } from "@/lib/wordEntry";
+import { limitCards } from "@/utility/RatelimitSetup";
 
+// Regenerates just the examples, for the meaning already shown, so it can't
+// drift to a different sense of the word.
 export async function POST(request: Request) {
   try {
-    const { word } = await request.json();
+    const { word, meaning } = await request.json();
+    if (
+      typeof word !== "string" ||
+      !word.trim() ||
+      typeof meaning !== "string" ||
+      !meaning.trim()
+    )
+      return new Response("Bad Request", { status: 400 });
 
     const ip =
       request.headers.get("x-forwarded-for") ||
       request.headers.get("cf-connecting-ip") ||
       "unknown";
 
-    const { success, reset } = await rateLimit.limit(ip);
+    const { success, reset } = await limitCards(ip);
 
     if (!success) {
       return new Response(
@@ -24,32 +32,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const { text } = await generateText({
-      model: groq(MODEL),
-      prompt: `
-        Write 2 natural, real-life sentences using the word "${word}".
+    const examples = await generateExamples(
+      cardModel(),
+      word.trim(),
+      meaning.trim(),
+    );
 
-        Rules:
-        - keep sentences natural and realistic which sounds like something someone would actually say in real life and not in stories and books
-        - avoid formal or textbook tone
-        - make it feel like something someone would actually say
-        - don't keep it bland and simple like "She is a good friend." or "I like to read books."
-
-        Return JSON only:
-        {
-          "examples": ["...", "..."]
-        }
-      `,
-    });
-
-    const cleaned = text.replace(/^```json\s*/, "").replace(/```$/, "");
-    const parsed = JSON.parse(cleaned);
-
-    return new Response(JSON.stringify({ examples: parsed.examples }), {
+    return new Response(JSON.stringify({ examples }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
-  } catch (err) {
+  } catch {
     return new Response("Bad Request", { status: 400 });
   }
 }

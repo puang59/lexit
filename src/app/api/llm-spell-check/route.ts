@@ -1,8 +1,7 @@
-import { generateText, Output } from "ai";
-import { groq } from "@ai-sdk/groq";
-import { rateLimit } from "@/utility/RatelimitSetup";
-import { MODEL } from "@/app/consts";
 import { z } from "zod";
+import { spellCheckModel } from "@/lib/ai";
+import { generateJson } from "@/lib/generateJson";
+import { rateLimit } from "@/utility/RatelimitSetup";
 
 const spellingSchema = z.object({
   isValid: z.boolean(),
@@ -31,12 +30,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const { output } = await generateText({
-      model: groq(MODEL),
-      output: Output.object({
-        schema: spellingSchema,
-      }),
-      prompt: `
+    const output = await generateJson(
+      spellCheckModel(),
+      spellingSchema,
+      `
         Determine whether the following input is a valid English word or
         commonly recognized English term.
 
@@ -57,7 +54,8 @@ export async function POST(request: Request) {
 
         Input: "${word}"
       `,
-    });
+      '{"isValid": true, "correctedWord": null, "confidence": 1}',
+    );
 
     return Response.json(output);
   } catch (err) {

@@ -42,7 +42,9 @@ Create `.env.local` with:
 ```
 CONVEX_DEPLOYMENT=
 NEXT_PUBLIC_CONVEX_URL=
-GOOGLE_GENERATIVE_AI_API_KEY=your_google_ai_key
+DEEPINFRA_API_KEY=your_deepinfra_key
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
 ```
 
 ### 4. Run Development Server

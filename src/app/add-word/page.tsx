@@ -54,6 +54,8 @@ export default function AddWord() {
   const [meaning, setMeaning] = useState("");
   const [trigger, setTrigger] = useState("");
   const [examples, setExamples] = useState<string[]>([]);
+  // The word the meaning/trigger/examples on screen were generated for.
+  const [generatedFor, setGeneratedFor] = useState("");
   const [derivations, setDerivations] = useState<string[]>([]);
 
   const [debouncedWord, setDebouncedWord] = useState(word);
@@ -87,6 +89,10 @@ export default function AddWord() {
     setMeaning("");
     setTrigger("");
     setExamples([]);
+    setGeneratedFor("");
+    setMeaningLoading(false);
+    setTriggerLoading(false);
+    setExamplesLoading(false);
 
     const convexSearch = setTimeout(() => {
       setDebouncedWord(word);
@@ -186,78 +192,84 @@ export default function AddWord() {
     }
   };
 
-  const fetchMeaning = async (currentWord: string) => {
-    try {
-      setMeaningLoading(true);
-      const res = await fetch("/api/generate-meaning", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ word: currentWord }),
-      });
+  // The word the add form is showing right now. AI responses for any other
+  // word arrive too late and are dropped, so one word's meaning can never be
+  // saved under another.
+  const wordRef = useRef(word);
+  wordRef.current = word;
+  const isStale = (requested: string, signal?: AbortSignal) =>
+    signal?.aborted || wordRef.current !== requested;
 
-      if (res.status === 429)
-        throw new Error(
-          "Rate limit exceeded. Please wait a moment before trying again.",
-        );
-      if (!res.ok) throw new Error("Failed to generate meaning");
-      const data = await res.json();
-      setMeaning(data.definition);
-    } catch (error) {
-      notifyError((error as Error).message);
-    } finally {
-      setMeaningLoading(false);
-    }
+  const postJson = async (
+    url: string,
+    body: Record<string, unknown>,
+    failure: string,
+    signal?: AbortSignal,
+  ) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (res.status === 429)
+      throw new Error(
+        "Rate limit exceeded. Please wait a moment before trying again.",
+      );
+    if (!res.ok) throw new Error(failure);
+    return res.json();
   };
 
-  const fetchTrigger = async (currentWord: string) => {
+  // Meaning, trigger and examples come from one call so they share a sense.
+  const fetchEntry = async (currentWord: string, signal?: AbortSignal) => {
+    setMeaningLoading(true);
+    setTriggerLoading(true);
+    setExamplesLoading(true);
     try {
-      setTriggerLoading(true);
-      const res = await fetch("/api/generate-trigger", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ word: currentWord }),
-      });
-
-      if (res.status === 429)
-        throw new Error(
-          "Rate limit exceeded. Please wait a moment before trying again.",
-        );
-      if (!res.ok) throw new Error("Failed to generate trigger.");
-      const data = await res.json();
+      const data = await postJson(
+        "/api/generate-entry",
+        { word: currentWord },
+        "Failed to generate the meaning",
+        signal,
+      );
+      if (isStale(currentWord, signal)) return;
+      setMeaning(data.meaning);
       setTrigger(data.trigger);
+      setExamples(data.examples);
+      setGeneratedFor(currentWord);
     } catch (error) {
-      notifyError((error as Error).message);
+      if ((error as Error).name === "AbortError") return;
+      if (!isStale(currentWord, signal)) notifyError((error as Error).message);
     } finally {
-      setTriggerLoading(false);
+      if (!isStale(currentWord, signal)) {
+        setMeaningLoading(false);
+        setTriggerLoading(false);
+        setExamplesLoading(false);
+      }
     }
   };
 
-  const fetchExamples = async (currentWord: string) => {
+  // Single-field regeneration keeps the meaning that's on screen.
+  const fetchField = async (
+    field: "trigger" | "examples",
+    currentWord: string,
+  ) => {
+    const setLoading =
+      field === "trigger" ? setTriggerLoading : setExamplesLoading;
+    setLoading(true);
     try {
-      setExamplesLoading(true);
-      const res = await fetch("/api/generate-examples", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ word: currentWord }),
-      });
-
-      if (res.status === 429)
-        throw new Error(
-          "Rate limit exceeded. Please wait a moment before trying again.",
-        );
-      if (!res.ok) throw new Error("Failed to generate examples");
-      const data = await res.json();
-      setExamples(data.examples);
+      const data = await postJson(
+        `/api/generate-${field}`,
+        { word: currentWord, meaning },
+        `Failed to generate ${field}`,
+      );
+      if (isStale(currentWord)) return;
+      if (field === "trigger") setTrigger(data.trigger);
+      else setExamples(data.examples);
     } catch (error) {
-      notifyError((error as Error).message);
+      if (!isStale(currentWord)) notifyError((error as Error).message);
     } finally {
-      setExamplesLoading(false);
+      if (!isStale(currentWord)) setLoading(false);
     }
   };
 
@@ -330,9 +342,7 @@ export default function AddWord() {
       await Promise.all([
         fetchDerivation(AIDebouncedWord),
         fetchPartOfSpeech(AIDebouncedWord),
-        fetchMeaning(AIDebouncedWord),
-        fetchTrigger(AIDebouncedWord),
-        fetchExamples(AIDebouncedWord),
+        fetchEntry(AIDebouncedWord, signal),
       ]);
     };
 
@@ -371,7 +381,11 @@ export default function AddWord() {
       return notifyError(
         "This word is already in Lexit. Save it to your vault below.",
       );
-    if (meaning.trim().length === 0 || examples.length === 0)
+    if (
+      generatedFor !== word ||
+      meaning.trim().length === 0 ||
+      examples.length === 0
+    )
       return notifyError(
         "Sit Tight while AI generates the meaning and examples!",
       );
@@ -443,10 +457,13 @@ export default function AddWord() {
   }, [router]);
 
   const handleRegenerateMeaning = async (type: string) => {
+    // A new meaning may pick a different sense, so trigger and examples are
+    // regenerated with it.
     try {
-      if (type === "Meaning") await fetchMeaning(AIDebouncedWord);
-      else if (type === "Trigger") await fetchTrigger(AIDebouncedWord);
-      else await fetchExamples(AIDebouncedWord);
+      if (type === "Meaning") await fetchEntry(AIDebouncedWord);
+      else if (!meaning) return;
+      else if (type === "Trigger") await fetchField("trigger", AIDebouncedWord);
+      else await fetchField("examples", AIDebouncedWord);
     } catch (err) {
       notifyError((err as Error).message);
     }
@@ -488,7 +505,11 @@ export default function AddWord() {
     examplesLoading ||
     triggerLoading;
   const canSubmit =
-    !!typedWord && !alreadyExists && !!meaning.trim() && examples.length > 0;
+    !!typedWord &&
+    !alreadyExists &&
+    generatedFor === word &&
+    !!meaning.trim() &&
+    examples.length > 0;
 
   return (
     <PageShell>

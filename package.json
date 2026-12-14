@@ -10,8 +10,7 @@
     "format": "biome format --write"
   },
   "dependencies": {
-    "@ai-sdk/google": "^2.0.23",
-    "@ai-sdk/groq": "^3.0.33",
+    "@ai-sdk/deepinfra": "2.0.45",
     "@clerk/nextjs": "^6.34.0",
     "@radix-ui/react-slot": "^1.2.3",
     "@types/nspell": "^2.1.6",

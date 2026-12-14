@@ -1,6 +1,5 @@
-import { groq } from "@ai-sdk/groq";
 import { generateText } from "ai";
-import { MODEL } from "@/app/consts";
+import { storyModel } from "@/lib/ai";
 import { rateLimit } from "@/utility/RatelimitSetup";
 
 const MAX_WORDS = 6;
@@ -70,7 +69,7 @@ export async function POST(request: Request) {
     let best = { story: "", missing: words };
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const { text } = await generateText({
-        model: groq(MODEL),
+        model: storyModel(),
         prompt: storyPrompt(words),
       });
       const story = text.trim();

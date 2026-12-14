@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 
 export const createWord = mutation({
   args: {
@@ -180,5 +180,32 @@ export const lazyLoadUserWords = query({
     }
 
     return allWords.slice(0, args.limit);
+  },
+});
+
+// --- Content backfill (scripts/regenerate-words.ts) ---------------------
+// Internal: callable only with deploy credentials via `npx convex run`.
+
+// Rewrites content in place so word ids, and the vault saves and review
+// history that point at them, are kept.
+export const setContent = internalMutation({
+  args: {
+    updates: v.array(
+      v.object({
+        id: v.id("words"),
+        meaning: v.string(),
+        trigger: v.string(),
+        examples: v.array(v.string()),
+      }),
+    ),
+  },
+  handler: async (ctx, { updates }) => {
+    let patched = 0;
+    for (const { id, meaning, trigger, examples } of updates) {
+      if (!(await ctx.db.get(id))) continue;
+      await ctx.db.patch(id, { meaning, trigger, examples });
+      patched++;
+    }
+    return patched;
   },
 });

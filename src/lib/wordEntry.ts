@@ -21,10 +21,12 @@ export type WordEntry = {
 };
 
 const MEANING_RULES = `
-- explain it the way a friend would, in plain words simpler than the word itself
-- start straight in; no "Meaning:", no "a word that…", no filler like "for sure" or "really"
+- a precise definition, like a good learner's dictionary (Oxford Learner's, Cambridge): say exactly what the word means, not just its general mood
+- capture what sets it apart from close synonyms (e.g. "presumptuous" is not just "rude": it's acting as if you have permission or a right you were never given, or taking something for granted)
+- use plain everyday words, but never trade accuracy for simplicity or vagueness
+- start straight in; no "Meaning:", no "a word that…", no filler
 - match the part of speech: a verb starts with "to …", an adjective describes, a noun names a thing
-- as short as it can be while still clear; never more than 12 words; no full stop at the end`;
+- one clear phrase or sentence, usually 10–20 words, never more than 25; no full stop at the end`;
 
 const TRIGGER_RULES = `
 - the everyday moment when this word is the one you'd reach for
@@ -43,8 +45,8 @@ const EXAMPLE_RULES = `
 // One finished card, so the model has a concrete target for tone and length.
 const STYLE_SAMPLE = `
 Word: candid
-sense: adjective: honest and direct, even about awkward things
-meaning: honest and direct, even when the truth is awkward
+sense: adjective: saying what you really think openly and honestly
+meaning: saying openly and honestly what you really think, even when the truth is uncomfortable or unwelcome
 trigger: when someone tells you what they really think
 examples:
 - Can I be candid? That haircut isn't doing you any favors.
@@ -170,6 +172,8 @@ export async function reviewEntry(
       Reject the card (ok: false) if ANY of these is true:
       - the meaning is wrong for this word (e.g. it describes a similar-looking
         or opposite word), or misses the sense most learners mean
+      - the meaning is vague or loose: it would also fit several close
+        synonyms, or leaves out what a good dictionary definition would say
       - the trigger doesn't fit that meaning
       - an example uses the word incorrectly, in a different sense, or with
         grammar or word pairings a native speaker wouldn't use

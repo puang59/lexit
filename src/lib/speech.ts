@@ -16,12 +16,64 @@ if (typeof window !== "undefined" && window.speechSynthesis) {
   window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
 }
 
+// macOS ships joke voices (Albert, Bad News, Bubbles, Whisper, Zarvox, …) as
+// local en-US voices. They sort first alphabetically, so a naive "first en-US
+// voice" pick lands on one of them and words come out creepy. Never use them.
+const NOVELTY_VOICES = new Set(
+  [
+    "Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos",
+    "Deranged", "Fred", "Good News", "Hysterical", "Jester", "Junior",
+    "Kathy", "Organ", "Pipe Organ", "Princess", "Ralph", "Superstar",
+    "Trinoids", "Whisper", "Wobble", "Zarvox", "Grandma", "Grandpa",
+    "Eddy", "Flo", "Reed", "Rocko", "Sandy", "Shelley",
+  ].map((n) => n.toLowerCase()),
+);
+
+// Natural-sounding voices, best first, matched as a substring of the name.
+const PREFERRED_VOICES = [
+  "Google US English",
+  "Microsoft Aria Online",
+  "Microsoft Jenny Online",
+  "Microsoft Guy Online",
+  "Samantha",
+  "Alex",
+  "Ava",
+  "Allison",
+  "Susan",
+  "Zoe",
+  "Tom",
+  "Microsoft Zira",
+  "Microsoft David",
+  "Google UK English Female",
+  "Daniel",
+  "Karen",
+  "Moira",
+];
+
+function isNovelty(v: SpeechSynthesisVoice) {
+  // Names look like "Albert", "Eddy (English (US))" or "Grandma (English (UK))".
+  const base = v.name.replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase();
+  return NOVELTY_VOICES.has(base);
+}
+
+function isEnglish(v: SpeechSynthesisVoice) {
+  return v.lang.replace("_", "-").toLowerCase().startsWith("en");
+}
+
 function englishVoice() {
   if (voices.length === 0) loadVoices();
+  const english = voices.filter((v) => isEnglish(v) && !isNovelty(v));
+  for (const name of PREFERRED_VOICES) {
+    const match = english.find((v) => v.name.includes(name));
+    if (match) return match;
+  }
+  const us = (v: SpeechSynthesisVoice) =>
+    v.lang.replace("_", "-").toLowerCase() === "en-us";
   return (
-    voices.find((v) => v.lang === "en-US" && v.localService) ??
-    voices.find((v) => v.lang === "en-US") ??
-    voices.find((v) => v.lang.replace("_", "-").startsWith("en")) ??
+    english.find((v) => v.default) ??
+    english.find((v) => us(v) && v.localService) ??
+    english.find(us) ??
+    english[0] ??
     null
   );
 }
